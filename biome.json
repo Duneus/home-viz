@@ -1,0 +1,104 @@
+{
+  "$schema": "https://biomejs.dev/schemas/2.6.10/schema.json",
+  "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
+  "files": { "includes": ["**", "!docs", "!**/*.md", "!pnpm-lock.yaml", "!**/*.tsbuildinfo"] },
+  "formatter": {
+    "enabled": true,
+    "indentStyle": "space",
+    "indentWidth": 2,
+    "lineWidth": 120
+  },
+  "javascript": {
+    "formatter": { "quoteStyle": "single", "semicolons": "always", "trailingCommas": "all" }
+  },
+  "assist": { "actions": { "source": { "organizeImports": "on" } } },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "preset": "recommended",
+      "suspicious": { "noExplicitAny": "error" }
+    }
+  },
+  "overrides": [
+    {
+      "includes": ["packages/domain/**", "packages/detection/src/**", "packages/shared/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": { "three": "pure package", "react": "pure package", "fastify": "pure package" },
+                "patterns": [
+                  {
+                    "group": ["node:*", "@react-three/*", "apps/*", "@hvm/web", "@hvm/server"],
+                    "message": "pure packages must not depend on runtimes or apps"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["apps/web/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "@react-three/drei": {
+                    "importNames": [
+                      "Environment",
+                      "useGLTF",
+                      "Text",
+                      "Text3D",
+                      "Stage",
+                      "useFont",
+                      "useTexture",
+                      "Gltf",
+                      "Cloud",
+                      "Clouds",
+                      "Sky"
+                    ],
+                    "message": "R-04: these load assets from a CDN by default"
+                  },
+                  "@hvm/detection/synth": "generator is Node/test-only",
+                  "@hvm/detection/bench": "bench is Node-only"
+                },
+                "patterns": [
+                  { "group": ["node:*"], "message": "the web app runs in the browser: no Node built-ins" },
+                  { "group": ["@hvm/server"], "message": "the web app must not import the server" }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["apps/server/src/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["@hvm/detection", "@hvm/detection/*"],
+                    "message": "only apps/server/scripts may use detection (dump script)"
+                  },
+                  { "group": ["@hvm/web"], "message": "the server must not import the web app" }
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "name": "home-viz-maker",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.26.1",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "pnpm --parallel --filter @hvm/server --filter @hvm/web run dev",
+    "start": "pnpm --filter @hvm/web run build && pnpm --filter @hvm/server run start",
+    "typecheck": "pnpm -r --parallel run typecheck && tsc -p tsconfig.json",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "bench": "pnpm --filter @hvm/detection run bench",
+    "e2e:install": "pnpm --filter @hvm/e2e exec playwright install chromium",
+    "e2e": "pnpm --filter @hvm/web run build && pnpm --filter @hvm/e2e run pw --project=chromium",
+    "e2e:smoke": "pnpm --filter @hvm/web run build && pnpm --filter @hvm/e2e run pw --project=webkit --project=firefox --grep @smoke",
+    "e2e:perf": "pnpm --filter @hvm/web run build && pnpm --filter @hvm/e2e run pw --project=chromium-gpu --grep @perf",
+    "verify": "pnpm typecheck && pnpm lint && pnpm test && pnpm bench && pnpm e2e",
+    "synth:dump": "pnpm --filter @hvm/detection run synth:dump",
+    "fixture:dump": "pnpm --filter @hvm/server run fixture:dump"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.10",
+    "@playwright/test": "1.66.0",
+    "@types/node": "24.19.5",
+    "jsdom": "31.2.0",
+    "typescript": "5.9.3",
+    "vite": "8.4.2",
+    "vitest": "5.1.2"
+  }
+}

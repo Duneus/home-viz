@@ -1,0 +1,11 @@
+node_modules
+dist
+data/
+samples/plans/*
+!samples/plans/README.md
+apps/web/public/vendor/
+test-results/
+playwright-report/
+packages/detection/bench-results/
+packages/detection/fixtures/synthetic/
+*.tsbuildinfo
