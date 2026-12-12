@@ -60,7 +60,7 @@ All inside `packages/detection/{src/synth,src/bench,tools,test}` (plus two tscon
    `bench/topology.ts` implements the same rules (0.5 cm node, tee on interior) locally; the metrics only use its
    `Junction` type. Swap it for an adapter over the domain function when WP-01 lands. Detected walls must therefore
    coincide to <= `JOIN_TOLERANCE_CM` (0.5) to count as joined, which matches the contract in A§5.3 `joinCorners`.
-2. **ROI offset convention (cross-WP).** `runDetection` receives only the ROI crop, so its world coordinates are
+2. **[SUPERSEDED by coordinator commit 837f47f: detector output is ABSOLUTE world cm; the bench no longer adds the ROI origin.]** **ROI offset convention (cross-WP).** `runDetection` receives only the ROI crop, so its world coordinates are
    relative to the crop. The bench adds `roiPx.{x,y} x cmPerPx` before scoring. Synthetic plans use the whole raster as
    ROI (offset 0), but WP-04b and WP-21 must agree: **detector output is ROI-relative world cm**.
 3. **tsconfig:** `test/**/*.node.test.ts` is excluded from `tsconfig.json` and included in `tsconfig.tools.json`

@@ -3,11 +3,12 @@ import { DEFAULT_APP_SETTINGS, type ViewState } from '@hvm/domain';
 import type { ProjectBundle, SaveDocRequest } from '@hvm/shared';
 import { act } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiError } from '../src/api/client';
 import { globalStore } from '../src/store/globalStore';
 import { closeProject, loadProject } from '../src/store/loadProject';
 import { confirmLeave } from '../src/store/navigationGuard';
 import { createDebouncedPusher } from '../src/store/persist';
-import { HttpError, type ProjectApi } from '../src/store/projectApi';
+import type { ProjectApi } from '../src/store/projectApi';
 import { registerRasterLoader, startRasterLoad } from '../src/store/rasterLoader';
 import type { RasterHandle } from '../src/store/store';
 import { baseDoc, makeStore, setPose } from './support/stubOps';
@@ -77,12 +78,14 @@ describe('loadProject', () => {
     const { api, bundle } = fakeApi();
     bundle.viewState = null;
     const store = await loadProject('proj-1', { api });
-    expect(store.getState().view).toMatchObject({ step: 'setup', viewMode: '2d', activeLayoutId: 'layout-1' });
+    expect(store.getState().view).toMatchObject({ step: 'setup', viewMode: 'split', activeLayoutId: 'layout-1' });
     closeProject(store);
   });
 
   it('propagates a 404 from the API', async () => {
-    const { api } = fakeApi({ getProject: vi.fn(async () => Promise.reject(new HttpError(404, 'NOT_FOUND', 'gone'))) });
+    const { api } = fakeApi({
+      getProject: vi.fn(async () => Promise.reject(new ApiError('http', 'gone', 404, 'NOT_FOUND'))),
+    });
     await expect(loadProject('nope', { api })).rejects.toMatchObject({ status: 404 });
   });
 
@@ -120,7 +123,7 @@ describe('loadProject', () => {
     let fail = true;
     const { api } = fakeApi({
       putDoc: vi.fn(async (_id, req) => {
-        if (fail) throw new HttpError(422, 'VALIDATION_FAILED', 'bad doc at placements.p1.xCm');
+        if (fail) throw new ApiError('http', 'bad doc at placements.p1.xCm', 422, 'VALIDATION_FAILED');
         return { rev: req.baseRev + 1, updatedAt: 'x', overwroteNewer: false };
       }),
     });
@@ -146,7 +149,9 @@ describe('loadProject', () => {
   });
 
   it('a 404 on save sets fatal not-found for the banner and no toast', async () => {
-    const { api } = fakeApi({ putDoc: vi.fn(async () => Promise.reject(new HttpError(404, 'NOT_FOUND', 'gone'))) });
+    const { api } = fakeApi({
+      putDoc: vi.fn(async () => Promise.reject(new ApiError('http', 'gone', 404, 'NOT_FOUND'))),
+    });
     const store = await loadProject('proj-1', { api });
     store.getState().execute('x', setPose('p1', 9, 9));
     await vi.advanceTimersByTimeAsync(1000);
@@ -244,7 +249,9 @@ describe('navigation guard and unload', () => {
   });
 
   it('asks "Leave without saving?" when the flush fails and obeys the answer', async () => {
-    const { api } = fakeApi({ putDoc: vi.fn(async () => Promise.reject(new HttpError(500, null, 'down'))) });
+    const { api } = fakeApi({
+      putDoc: vi.fn(async () => Promise.reject(new ApiError('http', 'down', 500, null))),
+    });
     const store = await loadProject('proj-1', { api });
     store.getState().execute('x', setPose('p1', 9, 9));
     const ask = vi.fn(() => false);

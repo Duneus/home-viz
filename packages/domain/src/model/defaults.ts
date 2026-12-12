@@ -16,7 +16,7 @@ export const DEFAULT_SETTINGS: ProjectSettings = {
 
 export const DEFAULT_VIEW_STATE: ViewState = {
   step: 'setup',
-  viewMode: '2d',
+  viewMode: 'split',
   activeLayoutId: null,
   camera2D: null,
   camera3D: null,
