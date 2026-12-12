@@ -1,5 +1,5 @@
 import type { DetectedWall, DetectionResult, SuggestedOpening } from '../types';
-import { type BenchFixture, cmPerPxOf, type Detector } from './runner';
+import type { BenchFixture, Detector } from './runner';
 
 /**
  * Trivial detectors for proving the bench itself (WP-04a DoD) before the real detector (WP-04b) exists. They read
@@ -15,10 +15,9 @@ export type OracleMode = 'oracle' | 'jittered' | 'broken';
 export function makeOracleDetector(mode: OracleMode): Detector {
   return (input, fx) => {
     const t = fx.truth;
-    const s = cmPerPxOf(t.calibration);
-    // the detector reports world cm relative to the ROI crop; the bench adds the ROI origin back
-    const ox = t.roiPx.x * s;
-    const oy = t.roiPx.y * s;
+    // detectors report absolute world cm (same frame as the ground truth)
+    const ox = 0;
+    const oy = 0;
     const dx = mode === 'jittered' ? 2 : 0;
     const dy = mode === 'jittered' ? -1 : 0;
     const walls: DetectedWall[] = [];

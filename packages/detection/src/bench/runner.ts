@@ -72,8 +72,9 @@ const median = (xs: number[]): number => {
 
 /**
  * Runs the detector `runs` times (the first result feeds the metrics) and scores it against the fixture's truth.
- * Detected world coordinates are relative to the ROI crop (the detector sees only `roiImage`), so the ROI origin is
- * added before scoring. A throwing detector is recorded, scored as "nothing detected", and fails every gate.
+ * Detected coordinates are absolute world cm (`rasterToWorld` of full working-raster px; the detector adds
+ * `params.roiPx` itself), the same frame as the document's walls, so the additive filter (R-20) can compare them.
+ * A throwing detector is recorded, scored as "nothing detected", and fails every gate.
  */
 export function runFixture(fx: BenchFixture, detector: Detector, now: () => number, runs = 1): FixtureResult {
   const input = inputFor(fx);
@@ -92,13 +93,10 @@ export function runFixture(fx: BenchFixture, detector: Detector, now: () => numb
       break;
     }
   }
-  const s = cmPerPxOf(fx.truth.calibration);
-  const ox = fx.truth.roiPx.x * s;
-  const oy = fx.truth.roiPx.y * s;
   const walls: MeasuredWall[] = (first?.walls ?? []).map((w) => ({
     tempId: w.tempId,
-    a: { x: w.a.x + ox, y: w.a.y + oy },
-    b: { x: w.b.x + ox, y: w.b.y + oy },
+    a: { x: w.a.x, y: w.a.y },
+    b: { x: w.b.x, y: w.b.y },
     thicknessCm: w.thicknessCm,
   }));
   const openings: MeasuredOpening[] = (first?.openings ?? []).map((o) => ({
