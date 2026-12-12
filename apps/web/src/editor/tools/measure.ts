@@ -75,7 +75,7 @@ export const measureTool: Tool = {
     const o = s.toolOverlay;
     const measured = o?.kind === 'measure' && o.a && o.b ? formatDistance(distance(o.a, o.b)) : null;
     if (phase === 'placing' && measured) return `Measuring ${measured}. Click the end point.`;
-    if (phase === 'done' && measured) return `${measured}. Click to measure something else, Esc to clear.`;
+    if (phase === 'done' && measured) return `${measured}. Click to measure again, Esc clears`;
     return 'Click the start point of what you want to measure.';
   },
   onPointerDown: press,

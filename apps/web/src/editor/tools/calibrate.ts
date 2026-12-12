@@ -16,6 +16,8 @@ let phase: Phase = 'idle';
 /** The line, in world coordinates (cm; raster px before the first calibration). */
 let first: Vec2 | null = null;
 let pressedAt: Vec2 | null = null;
+/** The second point, clicked but not yet released. */
+let ending: Vec2 | null = null;
 /** The project the state above belongs to (each open project has its own store). */
 let owner: AppStoreApi | null = null;
 
@@ -41,6 +43,7 @@ export function resetCalibrateTool(store: AppStoreApi): void {
   phase = 'idle';
   first = null;
   pressedAt = null;
+  ending = null;
   owner = store;
   closeCalibrationDialogs();
   store.getState().setOverlay(null);
@@ -52,6 +55,7 @@ function adopt(store: AppStoreApi): void {
     phase = 'idle';
     first = null;
     pressedAt = null;
+    ending = null;
     owner = store;
   }
 }
@@ -71,7 +75,8 @@ function press(i: PointerInput, { store }: ToolContext): void {
   if (phase === 'first' && first) {
     const end = endPoint(i);
     const screenGap = Math.hypot(end.x - first.x, end.y - first.y) / i.cmPerScreenPx;
-    if (screenGap >= MIN_LINE_SCREEN_PX) finish(store, end);
+    // The prompt opens on release: a dialog that opens during the press would lose the focus to the mouse-down.
+    if (screenGap >= MIN_LINE_SCREEN_PX) ending = end;
     return;
   }
   // A new line: the first click, or a click after the length prompt was dismissed with Esc.
@@ -98,11 +103,11 @@ export const calibrateTool: Tool = {
   hint: () => {
     switch (phase) {
       case 'idle':
-        return 'Calibrate 1/2: click one end of a length you know, e.g. a wall or a printed dimension.';
+        return 'Step 1 of 2: click one end of a length you know';
       case 'first':
-        return 'Calibrate 2/2: click the other end. Shift keeps it straight, Esc starts over.';
+        return 'Step 2 of 2: click the other end. Shift = straight';
       case 'asking':
-        return 'Enter the real length of the line, or click to draw it again.';
+        return 'Enter the real length, or click to start over';
     }
   },
   onPointerDown: press,
@@ -110,7 +115,14 @@ export const calibrateTool: Tool = {
   onHover: follow,
   onPointerUp(i, c) {
     adopt(c.store);
-    if (phase !== 'first' || !first || !pressedAt) return;
+    if (phase !== 'first' || !first) return;
+    if (ending) {
+      const end = ending;
+      ending = null;
+      finish(c.store, end);
+      return;
+    }
+    if (!pressedAt) return;
     const dragged = Math.hypot(i.screen.x - pressedAt.x, i.screen.y - pressedAt.y);
     if (dragged >= DRAG_END_PX) finish(c.store, endPoint(i));
   },

@@ -159,9 +159,9 @@ describe('calibrate tool (R-11)', () => {
 
   it('describes each step in the hint', () => {
     const s = store.getState();
-    expect(calibrateTool.hint(s)).toContain('1/2');
+    expect(calibrateTool.hint(s)).toContain('Step 1 of 2');
     click(calibrateTool, store, 100, 100);
-    expect(calibrateTool.hint(store.getState())).toContain('2/2');
+    expect(calibrateTool.hint(store.getState())).toContain('Step 2 of 2');
     click(calibrateTool, store, 400, 100);
     expect(calibrateTool.hint(store.getState())).toContain('real length');
   });

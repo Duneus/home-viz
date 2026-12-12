@@ -109,7 +109,7 @@ describe('ImportPlanFlow', () => {
     expect(s.view.camera2D).toBeNull(); // refit for the new plan
     expect(s.tool).toBe('calibrate');
     expect(s.detectionUi.draftParams.roiPx).toEqual({ x: 0, y: 0, width: 1600, height: 1000 });
-    expect(s.toasts.at(-1)?.text).toContain('Now set the scale');
+    expect(s.toasts).toEqual([]); // an ordinary import needs no toast: the plan appearing is the answer
     expect(screen.queryByTestId('import-progress')).toBeNull();
   });
 
@@ -163,6 +163,7 @@ describe('ImportPlanFlow', () => {
     await userEvent.setup().click(screen.getByRole('button', { name: 'Replace plan' }));
     await waitFor(() => expect(store.getState().plan?.id).toBe('plan-new'));
     expect(uploads).toHaveLength(1);
+    expect(store.getState().toasts.at(-1)?.text).toBe('Plan replaced.');
   });
 
   it('once the scale is set the plan cannot be replaced: a toast explains, nothing happens', () => {

@@ -254,8 +254,9 @@ async function importFile(ctl: Control, target: AppStoreApi, file: File, inspect
     preview = prepared.preview;
     ctl.set({ phase: 'working', fileName: file.name, stage: 'uploading', isPdf, preview });
     const dto = await uploadPlan(target.getState().projectId, buildUploadForm(prepared));
-    announce(target, dto);
+    const replaced = target.getState().plan !== null;
     commitPlan(target, dto);
+    announce(target, dto, replaced);
     ctl.busy.current = false;
     ctl.set({ phase: 'idle' });
   } catch (e) {
@@ -271,14 +272,16 @@ function fail(ctl: Control, file: File, e: unknown): void {
   ctl.set({ phase: 'error', fileName: file.name, message: describeImportFailure(e) });
 }
 
-/** Tells the user what was imported and anything they should know about it (page count, downscaling, low resolution). */
-function announce(store: AppStoreApi, plan: PlanFileDto): void {
-  const s = store.getState();
+/**
+ * Says what the user should know about the imported plan (page count, downscaling, low resolution); an ordinary import
+ * needs no toast, the plan appearing is the answer. Replacing a plan is always confirmed.
+ */
+function announce(store: AppStoreApi, plan: PlanFileDto, replaced: boolean): void {
   const notices = importNotices(plan);
-  const lead = s.doc.calibration ? 'Plan replaced.' : 'Plan imported. Now set the scale.';
-  s.pushToast({
+  if (notices.length === 0 && !replaced) return;
+  store.getState().pushToast({
     kind: notices.some((n) => n.warning) ? 'warning' : 'info',
-    text: [lead, ...notices.map((n) => n.text)].join(' '),
+    text: [replaced ? 'Plan replaced.' : 'Plan imported.', ...notices.map((n) => n.text)].join(' '),
     ttlMs: 10_000,
   });
 }
