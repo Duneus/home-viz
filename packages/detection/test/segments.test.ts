@@ -391,3 +391,51 @@ describe('toWorld', () => {
     expect(out.openings[0]?.offsetCm).toBeCloseTo((180 - 100) * 2, 6); // gap midpoint x = 180 px, wall starts at 100
   });
 });
+
+describe('joinCorners: end-gap bridge (door next to a corner)', () => {
+  const o = { T: 7, cmPerWorkPx: 1.5 };
+  // wall W (y = 100, 7 px thick) from x = 20 to 200, wall P (x = 264, 8 px thick) crossing it 60 px (90 cm) further
+  const W = (): RawSegment => seg(1, 20, 100, 200, 100, 7);
+  const P = (): RawSegment => seg(2, 264, 0, 264, 300, 8);
+  const other = (): RawSegment => seg(3, 20, 100, 20, 300, 7); // keeps W attached to the structure at its far end
+  const maskWith = (extra?: (m: ReturnType<typeof emptyMask>) => void) => {
+    const m = emptyMask(400, 400);
+    fillRect(m, 20, 97, 201, 104); // W
+    fillRect(m, 260, 0, 268, 300); // P
+    fillRect(m, 17, 100, 24, 300); // the third wall
+    extra?.(m);
+    return m;
+  };
+
+  it('extends W to P and suggests the doorway when the jamb is 0 cm from the face of P', () => {
+    const { segments, gaps, joinedEnds } = joinCorners([W(), P(), other()], [], { ...o, mask: maskWith() });
+    const w = segments.find((s) => s.id === 1) as RawSegment;
+    expect(w.b.x).toBeCloseTo(264, 9);
+    expect(w.b.y).toBeCloseTo(100, 9);
+    expect(joinedEnds.get(1)?.b).toBe(true);
+    expect(gaps).toHaveLength(1);
+    expect(gaps[0]?.segId).toBe(1);
+    expect(gaps[0]?.p0.x).toBeCloseTo(200, 6);
+    expect(gaps[0]?.p1.x).toBeCloseTo(260, 6); // the face of P, not its centre-line
+  });
+
+  it('does the same with a 10 cm (7 px) stub of wall between the jamb and P, and with a light mask there', () => {
+    const mask = maskWith((m) => fillRect(m, 253, 97, 260, 104)); // the stub, merged into P's band in the mask
+    const { segments, gaps } = joinCorners([W(), P(), other()], [], { ...o, mask });
+    expect((segments.find((s) => s.id === 1) as RawSegment).b.x).toBeCloseTo(264, 9);
+    expect(gaps).toHaveLength(1);
+  });
+
+  it('leaves the end alone when the gap is filled with mask, too short, too long, or the wall is a loose stroke', () => {
+    const filled = maskWith((m) => fillRect(m, 200, 97, 260, 104));
+    expect(joinCorners([W(), P(), other()], [], { ...o, mask: filled }).gaps).toHaveLength(0);
+    // P 30 cm (20 px) away: that is a join, not a doorway
+    const near = joinCorners([W(), seg(2, 215, 0, 215, 300, 8), other()], [], { ...o, mask: maskWith() });
+    expect(near.gaps).toHaveLength(0);
+    // P 300 cm away
+    const far = joinCorners([W(), seg(2, 420, 0, 420, 300, 8), other()], [], { ...o, mask: maskWith() });
+    expect(far.gaps).toHaveLength(0);
+    // W attached to nothing at its other end
+    expect(joinCorners([W(), P()], [], { ...o, mask: maskWith() }).gaps).toHaveLength(0);
+  });
+});

@@ -39,7 +39,7 @@ function collinear(s: RawSegment, t: RawSegment, T: number): boolean {
  * Window evidence (R-21 Should): at least two thin dark lines running along the gap, seen at three of five
  * positions across the middle of the gap. A door leaf or swing arc crosses such a profile at most once.
  */
-function guessGapType(p0: Vec2, p1: Vec2, T: number, gray: GrayImage): 'door' | 'window' {
+export function guessGapType(p0: Vec2, p1: Vec2, T: number, gray: GrayImage): 'door' | 'window' {
   const d = unit(sub(p1, p0));
   const n = { x: -d.y, y: d.x };
   const l = dist(p0, p1);

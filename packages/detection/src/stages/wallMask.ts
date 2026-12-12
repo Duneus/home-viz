@@ -22,7 +22,10 @@ export function buildWallMask(
   cmPerWorkPx: number,
   t: { minCm: number; maxCm: number },
 ): { mask: Mask; overThickRemovedFraction: number } {
-  const rMin = t.minCm / cmPerWorkPx / 2;
+  // A band of W px survives an opening of radius r iff W > 2r - 1 (its centre pixel reads (W + 1) / 2). With r =
+  // minPx / 2 + 0.5 a stroke must be strictly wider than the minimum thickness: a 3 px line at a 3.3 px minimum, which
+  // anti-aliasing and resampling make out of a 2 px pen, no longer passes for a wall.
+  const rMin = t.minCm / cmPerWorkPx / 2 + 0.5;
   const rMax = Math.max((0.75 * t.maxCm) / cmPerWorkPx, rMin * 1.5);
   const opened = openDisk(m, rMin);
   const big = openDisk(opened, rMax);

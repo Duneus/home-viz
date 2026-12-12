@@ -299,7 +299,17 @@ function placeOpenings(walls: LayoutWall[], rng: Rng): LayoutOpening[] {
         }
       }
       if (!type || width < 60 || width > free) continue;
-      const centre = rng.range(lo + width / 2, hi - width / 2);
+      let centre = rng.range(lo + width / 2, hi - width / 2);
+      // About 30 % of the doors sit snug against a junction: the jamb 0-15 cm from the perpendicular wall's face
+      // (0 cm = the jamb is the face). Detection has to bridge a gap that starts right at a corner.
+      if (type !== 'window' && rng.chance(0.3)) {
+        const gap = rng.pick([0, 0, 5, 10, 15]);
+        if (width + gap <= free + 20) {
+          const loFace = lo - 20;
+          const hiFace = hi + 20;
+          centre = rng.chance(0.5) ? loFace + gap + width / 2 : hiFace - gap - width / 2;
+        }
+      }
       out.push({
         wall: wi,
         offsetCm: Math.round(centre),
