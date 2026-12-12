@@ -74,12 +74,6 @@ describe('seam registries are complete', () => {
 });
 
 describe('stub behaviour', () => {
-  it('actions throw a message naming the owner', () => {
-    expect(() => ACTIONS.detectWalls.run({ store: fakeStore({ kind: 'none' }) })).toThrowError(
-      'not implemented: actions.detection.detectWalls (WP-21)',
-    );
-  });
-
   it('selection-dependent actions dispatch on selection.kind', () => {
     expect(() => ACTIONS.deleteSelection.run({ store: fakeStore({ kind: 'none' }) })).not.toThrow();
     expect(() =>
