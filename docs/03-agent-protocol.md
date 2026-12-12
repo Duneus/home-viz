@@ -19,7 +19,8 @@ Every shell command that runs Node/pnpm must be prefixed:
 
     source ~/.nvm/nvm.sh && nvm use 24 >/dev/null && <cmd>
 
-(The default shell Node is 20, which crashes better-sqlite3 13.) Use `pnpm install` (offline-first is
+(The default shell Node is 20, which crashes better-sqlite3 13.) If `source ~/.nvm/nvm.sh` is refused in your
+sandbox, prefix commands with `PATH="$HOME/.nvm/versions/node/v24.18.0/bin:$PATH"` instead. Use `pnpm install` (offline-first is
 fine). Run `pnpm typecheck`, `pnpm lint`, `pnpm test` before declaring done; plus your WP's Playwright
 specs via `pnpm e2e -- <spec>` when it has any. Playwright browsers: `pnpm exec playwright install chromium`
 if missing.

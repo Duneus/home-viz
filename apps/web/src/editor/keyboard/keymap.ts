@@ -9,6 +9,8 @@ import { shortcutOverlayStore } from './overlayStore';
 import { SHORTCUTS, type Shortcut } from './shortcuts';
 import { toolContextFor } from './toolContext';
 
+const REPEATABLE_ACTIONS: ReadonlySet<string> = new Set(['nudge', 'undo', 'redo']);
+
 export type KeyEventLike = Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'altKey' | 'shiftKey'>;
 
 export const isMacPlatform = (): boolean =>
@@ -92,6 +94,8 @@ export function installKeyboard(
     if (!shortcut) return;
     const s = store.getState();
     e.preventDefault();
+    // Holding a key must not repeat destructive or creating actions (Mod+D, R, Delete…); only nudges and undo/redo repeat.
+    if (e.repeat && !REPEATABLE_ACTIONS.has(shortcut.action)) return;
     if (s.gesture && ignoredDuringGesture(shortcut.action, s.gesture.kind)) return;
     const availability = actionAvailability(availabilityInput(s), shortcut.action);
     if (!availability.enabled) {

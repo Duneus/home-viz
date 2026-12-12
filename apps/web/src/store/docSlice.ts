@@ -29,8 +29,12 @@ export interface StoreAccess {
 
 const DEFAULT_META: GestureMeta = { snap: null, clearances: [], warnings: [], sourceView: '2d' };
 
-/** Post-op validation (A§7.2): dev and test builds, and the E2E build (`VITE_HVM_CHECKS=1`). */
-const checksEnabled = (): boolean => import.meta.env.DEV || import.meta.env.VITE_HVM_CHECKS === '1';
+/**
+ * Post-op validation (A§7.2) runs in every build (final review, must-fix #6): an op that would produce an invalid
+ * document throws before it is committed, so autosave can never get stuck on a document the server rejects.
+ * Cost ≈ 2 ms per committed op; gesture previews are not validated.
+ */
+const shouldValidate = (opts?: ExecuteOptions): boolean => opts?.validate !== false;
 
 function validate(label: string, doc: ProjectDoc): void {
   const result = ProjectDocSchema.safeParse(doc);
@@ -61,7 +65,10 @@ const scaleVec = (v: Vec3, k: number): Vec3 => [v[0] * k, v[1] * k, v[2] * k];
 function scaledCamera3D(camera: Camera3D | null, prev: ProjectDoc, next: ProjectDoc): Camera3D | null {
   const before = calibrationScale(prev.calibration);
   const after = calibrationScale(next.calibration);
-  if (camera === null || before === null || after === null) return camera;
+  if (camera === null) return null;
+  // First calibration (or undoing it): the old camera was in 1 px = 1 cm units, so let the view refit.
+  if ((before === null) !== (after === null)) return null;
+  if (before === null || after === null) return camera;
   const k = after / before;
   if (Math.abs(k - 1) < 1e-9) return camera;
   return { position: scaleVec(camera.position, k), target: scaleVec(camera.target, k) };
@@ -99,7 +106,7 @@ export function createDocActions(store: StoreAccess): DocActions {
     });
     const result = report as R;
     if (patches.length === 0) return result;
-    if (opts?.validate || checksEnabled()) validate(label, next);
+    if (shouldValidate(opts)) validate(label, next);
     const step: HistoryStep = {
       label,
       patches,
