@@ -1,0 +1,211 @@
+{
+  "version": 1,
+  "source": "synthetic",
+  "calibration": {
+    "p1": {
+      "x": 144,
+      "y": 63
+    },
+    "p2": {
+      "x": 573,
+      "y": 63
+    },
+    "lengthCm": 599.7228296461283
+  },
+  "roiPx": {
+    "x": 0,
+    "y": 0,
+    "width": 1436,
+    "height": 1275
+  },
+  "tags": [
+    "clean",
+    "hatched-fine"
+  ],
+  "walls": [
+    {
+      "a": {
+        "x": 1210,
+        "y": 300
+      },
+      "b": {
+        "x": 300,
+        "y": 300
+      },
+      "thicknessCm": 24
+    },
+    {
+      "a": {
+        "x": 300,
+        "y": 760
+      },
+      "b": {
+        "x": 800,
+        "y": 760
+      },
+      "thicknessCm": 8
+    },
+    {
+      "a": {
+        "x": 300,
+        "y": 1010
+      },
+      "b": {
+        "x": 800,
+        "y": 1010
+      },
+      "thicknessCm": 8
+    },
+    {
+      "a": {
+        "x": 300,
+        "y": 1250
+      },
+      "b": {
+        "x": 1210,
+        "y": 1250
+      },
+      "thicknessCm": 24
+    },
+    {
+      "a": {
+        "x": 1210,
+        "y": 630
+      },
+      "b": {
+        "x": 800,
+        "y": 630
+      },
+      "thicknessCm": 8
+    },
+    {
+      "a": {
+        "x": 800,
+        "y": 900
+      },
+      "b": {
+        "x": 1210,
+        "y": 900
+      },
+      "thicknessCm": 8
+    },
+    {
+      "a": {
+        "x": 300,
+        "y": 300
+      },
+      "b": {
+        "x": 300,
+        "y": 1250
+      },
+      "thicknessCm": 24
+    },
+    {
+      "a": {
+        "x": 560,
+        "y": 300
+      },
+      "b": {
+        "x": 560,
+        "y": 760
+      },
+      "thicknessCm": 8
+    },
+    {
+      "a": {
+        "x": 800,
+        "y": 1250
+      },
+      "b": {
+        "x": 800,
+        "y": 300
+      },
+      "thicknessCm": 8
+    },
+    {
+      "a": {
+        "x": 1210,
+        "y": 300
+      },
+      "b": {
+        "x": 1210,
+        "y": 1250
+      },
+      "thicknessCm": 24
+    },
+    {
+      "a": {
+        "x": 1060,
+        "y": 300
+      },
+      "b": {
+        "x": 1210,
+        "y": 450
+      },
+      "thicknessCm": 8
+    }
+  ],
+  "openings": [
+    {
+      "wall": 1,
+      "offsetCm": 178,
+      "widthCm": 100,
+      "type": "door"
+    },
+    {
+      "wall": 1,
+      "offsetCm": 393,
+      "widthCm": 75,
+      "type": "door"
+    },
+    {
+      "wall": 2,
+      "offsetCm": 333,
+      "widthCm": 130,
+      "type": "passage"
+    },
+    {
+      "wall": 3,
+      "offsetCm": 114,
+      "widthCm": 160,
+      "type": "window"
+    },
+    {
+      "wall": 3,
+      "offsetCm": 678,
+      "widthCm": 120,
+      "type": "window"
+    },
+    {
+      "wall": 4,
+      "offsetCm": 211,
+      "widthCm": 130,
+      "type": "passage"
+    },
+    {
+      "wall": 6,
+      "offsetCm": 344,
+      "widthCm": 160,
+      "type": "window"
+    },
+    {
+      "wall": 7,
+      "offsetCm": 268,
+      "widthCm": 80,
+      "type": "door"
+    },
+    {
+      "wall": 8,
+      "offsetCm": 745,
+      "widthCm": 90,
+      "type": "passage"
+    },
+    {
+      "wall": 9,
+      "offsetCm": 472,
+      "widthCm": 100,
+      "type": "door"
+    }
+  ],
+  "raster": "clean-hatched-fine-1.png"
+}
