@@ -1,0 +1,253 @@
+{
+  "version": 1,
+  "source": "synthetic",
+  "calibration": {
+    "p1": {
+      "x": 97,
+      "y": 47
+    },
+    "p2": {
+      "x": 393,
+      "y": 47
+    },
+    "lengthCm": 599.2206183819101
+  },
+  "roiPx": {
+    "x": 0,
+    "y": 0,
+    "width": 971,
+    "height": 818
+  },
+  "tags": [
+    "clean",
+    "filled",
+    "shaded-touching"
+  ],
+  "walls": [
+    {
+      "a": {
+        "x": 1620,
+        "y": 320
+      },
+      "b": {
+        "x": 280,
+        "y": 320
+      },
+      "thicknessCm": 23
+    },
+    {
+      "a": {
+        "x": 280,
+        "y": 660
+      },
+      "b": {
+        "x": 580,
+        "y": 660
+      },
+      "thicknessCm": 13
+    },
+    {
+      "a": {
+        "x": 280,
+        "y": 1160
+      },
+      "b": {
+        "x": 1620,
+        "y": 1160
+      },
+      "thicknessCm": 23
+    },
+    {
+      "a": {
+        "x": 580,
+        "y": 860
+      },
+      "b": {
+        "x": 1000,
+        "y": 860
+      },
+      "thicknessCm": 13
+    },
+    {
+      "a": {
+        "x": 1000,
+        "y": 760
+      },
+      "b": {
+        "x": 1620,
+        "y": 760
+      },
+      "thicknessCm": 13
+    },
+    {
+      "a": {
+        "x": 280,
+        "y": 320
+      },
+      "b": {
+        "x": 280,
+        "y": 1160
+      },
+      "thicknessCm": 23
+    },
+    {
+      "a": {
+        "x": 580,
+        "y": 1160
+      },
+      "b": {
+        "x": 580,
+        "y": 320
+      },
+      "thicknessCm": 13
+    },
+    {
+      "a": {
+        "x": 1000,
+        "y": 1160
+      },
+      "b": {
+        "x": 1000,
+        "y": 320
+      },
+      "thicknessCm": 13
+    },
+    {
+      "a": {
+        "x": 1330,
+        "y": 320
+      },
+      "b": {
+        "x": 1330,
+        "y": 760
+      },
+      "thicknessCm": 13
+    },
+    {
+      "a": {
+        "x": 1620,
+        "y": 1160
+      },
+      "b": {
+        "x": 1620,
+        "y": 320
+      },
+      "thicknessCm": 23
+    },
+    {
+      "a": {
+        "x": 1480,
+        "y": 320
+      },
+      "b": {
+        "x": 1620,
+        "y": 460
+      },
+      "thicknessCm": 13
+    },
+    {
+      "a": {
+        "x": 400,
+        "y": 320
+      },
+      "b": {
+        "x": 280,
+        "y": 440
+      },
+      "thicknessCm": 13
+    }
+  ],
+  "openings": [
+    {
+      "wall": 0,
+      "offsetCm": 432,
+      "widthCm": 140,
+      "type": "window"
+    },
+    {
+      "wall": 0,
+      "offsetCm": 834,
+      "widthCm": 140,
+      "type": "window"
+    },
+    {
+      "wall": 1,
+      "offsetCm": 115,
+      "widthCm": 90,
+      "type": "door"
+    },
+    {
+      "wall": 2,
+      "offsetCm": 140,
+      "widthCm": 120,
+      "type": "window"
+    },
+    {
+      "wall": 2,
+      "offsetCm": 483,
+      "widthCm": 180,
+      "type": "window"
+    },
+    {
+      "wall": 4,
+      "offsetCm": 109,
+      "widthCm": 130,
+      "type": "passage"
+    },
+    {
+      "wall": 4,
+      "offsetCm": 529,
+      "widthCm": 80,
+      "type": "door"
+    },
+    {
+      "wall": 5,
+      "offsetCm": 255,
+      "widthCm": 100,
+      "type": "door"
+    },
+    {
+      "wall": 5,
+      "offsetCm": 644,
+      "widthCm": 160,
+      "type": "window"
+    },
+    {
+      "wall": 6,
+      "offsetCm": 198,
+      "widthCm": 80,
+      "type": "door"
+    },
+    {
+      "wall": 6,
+      "offsetCm": 380,
+      "widthCm": 85,
+      "type": "door"
+    },
+    {
+      "wall": 7,
+      "offsetCm": 651,
+      "widthCm": 100,
+      "type": "door"
+    },
+    {
+      "wall": 8,
+      "offsetCm": 340,
+      "widthCm": 100,
+      "type": "door"
+    },
+    {
+      "wall": 9,
+      "offsetCm": 315,
+      "widthCm": 100,
+      "type": "window"
+    },
+    {
+      "wall": 9,
+      "offsetCm": 529,
+      "widthCm": 160,
+      "type": "window"
+    }
+  ],
+  "raster": "shaded-touching-2.png"
+}
