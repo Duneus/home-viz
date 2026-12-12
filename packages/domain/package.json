@@ -1,0 +1,18 @@
+{
+  "name": "@hvm/domain",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./testing": "./src/testing/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@hvm/shared": "workspace:*",
+    "fast-check": "4.11.0",
+    "immer": "11.2.14"
+  }
+}
