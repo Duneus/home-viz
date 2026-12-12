@@ -81,8 +81,8 @@ describe('seam registries are complete', () => {
 
 describe('stub behaviour', () => {
   it('actions throw a message naming the owner', () => {
-    expect(() => ACTIONS.undo.run({ store: fakeStore({ kind: 'none' }) })).toThrowError(
-      'not implemented: actions.undo (WP-10a)',
+    expect(() => ACTIONS.newLayout.run({ store: fakeStore({ kind: 'none' }) })).toThrowError(
+      'not implemented: actions.layouts.newLayout (WP-42)',
     );
   });
 
@@ -97,7 +97,7 @@ describe('stub behaviour', () => {
     expect(() => ACTIONS.flipSwing.run({ store: fakeStore({ kind: 'items', placementIds: [] }) })).not.toThrow();
   });
 
-  it('confirmLeave allows leaving until WP-10a implements the guard', async () => {
+  it('confirmLeave allows leaving when no project is open', async () => {
     await expect(confirmLeave()).resolves.toBe(true);
   });
 });
