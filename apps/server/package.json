@@ -1,0 +1,28 @@
+{
+  "name": "@hvm/server",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/main.ts",
+    "start": "HVM_SERVE_WEB=1 tsx src/main.ts",
+    "start:e2e": "tsx src/main.ts",
+    "typecheck": "tsc -p tsconfig.json",
+    "fixture:dump": "tsx scripts/dump-fixture.ts"
+  },
+  "dependencies": {
+    "@fastify/multipart": "10.1.10",
+    "@fastify/static": "11.0.0",
+    "@hvm/domain": "workspace:*",
+    "@hvm/shared": "workspace:*",
+    "better-sqlite3": "13.2.0",
+    "fastify": "5.12.9",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@hvm/detection": "workspace:*",
+    "@types/better-sqlite3": "9.6.0",
+    "@types/node": "24.19.5",
+    "tsx": "4.23.15"
+  }
+}
