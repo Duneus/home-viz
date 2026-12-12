@@ -81,8 +81,8 @@ describe('seam registries are complete', () => {
 
 describe('stub behaviour', () => {
   it('actions throw a message naming the owner', () => {
-    expect(() => ACTIONS.toggleWalk.run({ store: fakeStore({ kind: 'none' }) })).toThrowError(
-      'not implemented: actions.walk.toggleWalk (WP-50)',
+    expect(() => ACTIONS.detectWalls.run({ store: fakeStore({ kind: 'none' }) })).toThrowError(
+      'not implemented: actions.detection.detectWalls (WP-21)',
     );
   });
 
