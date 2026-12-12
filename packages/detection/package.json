@@ -1,0 +1,28 @@
+{
+  "name": "@hvm/detection",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./synth": "./src/synth/index.ts",
+    "./bench": "./src/bench/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.tools.json",
+    "bench": "tsx tools/bench.ts",
+    "synth:dump": "tsx tools/synth-dump.ts"
+  },
+  "dependencies": {
+    "@hvm/domain": "workspace:*",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "@types/pngjs": "6.0.5",
+    "fast-check": "4.11.0",
+    "jpeg-js": "0.4.4",
+    "pngjs": "7.0.0",
+    "tsx": "4.23.15"
+  }
+}
