@@ -254,10 +254,10 @@ describe('SplitPane', () => {
 describe('Inspector shell', () => {
   it('titles by selection and renders the registry sections that apply', () => {
     const { store } = setup(<Inspector />);
-    expect(screen.getByRole('heading').textContent).toBe('Project');
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Project');
     expect(document.querySelector('[data-section="project"]')).not.toBeNull();
     act(() => store.getState().setSelection({ kind: 'structure', wallIds: ['w1'], openingIds: ['o1'] }));
-    expect(screen.getByRole('heading').textContent).toBe('2 selected');
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('2 selected');
     expect(document.querySelector('[data-section="wall"]')).not.toBeNull();
     expect(document.querySelector('[data-section="opening"]')).not.toBeNull();
     expect(document.querySelector('[data-section="project"]')).toBeNull();

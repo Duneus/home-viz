@@ -1,8 +1,4 @@
-import type { Tool } from './types';
+import { createOpeningTool } from './openingTool';
 
-/** WP-20: places a window on a wall (R-23). */
-export const windowTool: Tool = {
-  id: 'window',
-  cursor: () => 'crosshair',
-  hint: () => '',
-};
+/** Places a window on a wall (R-24). */
+export const windowTool = createOpeningTool('window');

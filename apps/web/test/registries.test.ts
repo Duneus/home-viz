@@ -90,7 +90,7 @@ describe('stub behaviour', () => {
     expect(() => ACTIONS.deleteSelection.run({ store: fakeStore({ kind: 'none' }) })).not.toThrow();
     expect(() =>
       ACTIONS.deleteSelection.run({ store: fakeStore({ kind: 'structure', wallIds: [], openingIds: [] }) }),
-    ).toThrowError('(WP-20)');
+    ).not.toThrow(); // WP-20 landed: nothing selected, nothing to delete
     // WP-30 is implemented: the item actions run and ignore an empty selection.
     expect(() => ACTIONS.deleteSelection.run({ store: fakeStore({ kind: 'items', placementIds: [] }) })).not.toThrow();
     expect(() => ACTIONS.flipSwing.run({ store: fakeStore({ kind: 'items', placementIds: [] }) })).not.toThrow();
