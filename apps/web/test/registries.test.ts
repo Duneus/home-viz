@@ -9,8 +9,6 @@ import { LAYERS } from '../src/plan2d/layers';
 import { confirmLeave } from '../src/store/navigationGuard';
 import type { AppStoreApi, ToolId } from '../src/store/store';
 import { registerTestHook } from '../src/testing/hooks';
-import { ModelBoxesFallback } from '../src/view3d/ModelBoxesFallback';
-import { ModelItems } from '../src/view3d/ModelItems';
 import { STATUS_SLOTS } from '../src/workspace/statusSlots';
 
 const TOOL_IDS: ToolId[] = [
@@ -72,10 +70,6 @@ describe('seam registries are complete', () => {
     expect(INSPECTOR_SECTIONS.map((s) => s.id)).toEqual(['wall', 'opening', 'placement', 'project']);
     expect(EXPORT_ITEMS.map((e) => e.id)).toEqual(['png3d', 'png2d', 'csv']);
     expect(STATUS_SLOTS.map((s) => s.id)).toEqual(['cursor', 'scale', 'zoom', 'snap', 'warnings']);
-  });
-
-  it('ModelItems re-exports the WP-11 fallback until WP-41 replaces it', () => {
-    expect(ModelItems).toBe(ModelBoxesFallback);
   });
 });
 
