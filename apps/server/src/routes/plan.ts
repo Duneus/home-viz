@@ -3,8 +3,8 @@ import { IMAGE_LIMITS, type PlanFileDto, type PlanMime, PlanUploadMetaSchema, ro
 import type { FastifyInstance } from 'fastify';
 import type { AppContext } from '../context';
 import { AppError, invalid, notFound } from '../errors';
-import { getPlanByProject, insertPlan, planDto } from '../repos/planFiles';
-import { projectExists } from '../repos/projects';
+import { deletePlan, getPlanByProject, insertPlan, isUncalibrated, planDto } from '../repos/planFiles';
+import { getProjectRow, projectExists } from '../repos/projects';
 import type { Bucket } from '../storage/files';
 import { checkPng, readHeaderOf } from '../storage/inspect';
 import { discard, type ReceivedFile } from '../storage/upload';
@@ -41,10 +41,17 @@ const tooLarge = (message: string, details: Record<string, unknown>) =>
 export function registerPlanRoutes(app: FastifyInstance, ctx: AppContext): void {
   const { db, data, limits } = ctx;
 
+  /** A plan can be replaced while the stored document has no calibration (a wrong upload must not force a delete). */
+  const requireReplaceable = (projectId: string): void => {
+    if (getPlanByProject(db, projectId) && !isUncalibrated(db, projectId)) {
+      throw new AppError('CONFLICT', "This project's scale is already set, so its plan can no longer be replaced.");
+    }
+  };
+
   app.post(routePatterns.projectPlan, async (req, reply): Promise<PlanFileDto> => {
     const projectId = idParam(req.params);
     if (!projectExists(db, projectId)) throw notFound('Project');
-    if (getPlanByProject(db, projectId)) throw new AppError('CONFLICT', 'This project already has a plan.');
+    requireReplaceable(projectId);
 
     const upload = await receiveMultipart(req, {
       meta: PlanUploadMetaSchema,
@@ -58,6 +65,8 @@ export function registerPlanRoutes(app: FastifyInstance, ctx: AppContext): void 
     const { meta } = upload;
     const { original, raster, thumb } = upload.files;
     const placed: { bucket: Bucket; file: string }[] = [];
+    let replaced = null as { original_file: string; raster_file: string } | null;
+    const previousThumb = getProjectRow(db, projectId)?.thumbnail_file ?? null;
     try {
       if (!original) throw invalid('Missing file "original".');
       const kind = planKindOf(original);
@@ -110,7 +119,8 @@ export function registerPlanRoutes(app: FastifyInstance, ctx: AppContext): void 
       const now = new Date().toISOString();
       db.transaction(() => {
         if (!projectExists(db, projectId)) throw notFound('Project');
-        if (getPlanByProject(db, projectId)) throw new AppError('CONFLICT', 'This project already has a plan.');
+        requireReplaceable(projectId);
+        replaced = deletePlan(db, projectId);
         insertPlan(db, {
           id: planId,
           project_id: projectId,
@@ -135,6 +145,11 @@ export function registerPlanRoutes(app: FastifyInstance, ctx: AppContext): void 
         );
       })();
       placed.length = 0;
+      if (replaced) {
+        // The replaced plan was never calibrated, so nothing refers to it; its thumbnail goes unless it was overwritten.
+        for (const file of new Set([replaced.original_file, replaced.raster_file])) await data.remove('plans', file);
+        if (previousThumb && previousThumb !== thumbFile) await data.remove('thumbs', previousThumb);
+      }
 
       const row = getPlanByProject(db, projectId);
       if (!row) throw new AppError('INTERNAL', 'The plan was not saved.');

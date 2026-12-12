@@ -1,6 +1,7 @@
 import {
   type Calibration,
   type Camera3D,
+  cmPerPx,
   DomainError,
   type Id,
   type ProjectDoc,
@@ -46,14 +47,11 @@ function validate(label: string, doc: ProjectDoc): void {
   throw new Error(`"${label}" produced an invalid document: ${issues}`);
 }
 
-/**
- * cm per raster px, `lengthCm / |p2 - p1|`. Same formula as the domain's `cmPerPx`, kept local because that
- * function is a stub until WP-10c and the store must work before it lands.
- */
+/** cm per raster px of `cal`, or null without a (usable) calibration. */
 export function calibrationScale(cal: Calibration | null): number | null {
   if (!cal) return null;
-  const len = Math.hypot(cal.p2.x - cal.p1.x, cal.p2.y - cal.p1.y);
-  return len > 0 ? cal.lengthCm / len : null;
+  const s = cmPerPx(cal);
+  return Number.isFinite(s) && s > 0 ? s : null;
 }
 
 const scaleVec = (v: Vec3, k: number): Vec3 => [v[0] * k, v[1] * k, v[2] * k];

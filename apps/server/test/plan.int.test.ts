@@ -133,13 +133,50 @@ describe('POST /plan: accepted uploads', () => {
 });
 
 describe('POST /plan: rejected uploads', () => {
-  it('rejects a second plan with 409 and leaves the first intact', async () => {
+  it('replaces the plan while the stored document has no calibration, and removes the old files', async () => {
+    const p = await createProject(s.app);
+    const first = await upload(p.project.id, [
+      ['meta', planMeta()],
+      ['original', png(800, 600, 'wrong.png')],
+      ['thumb', thumb()],
+    ]);
+    expect(first.statusCode).toBe(201);
+    const firstDto = first.json() as PlanFileDto;
+    const plansBefore = filesIn(s.dataDir, 'plans').length;
+
+    const second = await upload(p.project.id, [
+      ['meta', planMeta({ widthPx: 1000, heightPx: 700 })],
+      ['original', png(1000, 700, 'right.png')],
+    ]);
+    expect(second.statusCode).toBe(201);
+    const dto = second.json() as PlanFileDto;
+    expect(dto).toMatchObject({ originalName: 'right.png', widthPx: 1000, heightPx: 700 });
+    expect(dto.id).not.toBe(firstDto.id);
+
+    expect(filesIn(s.dataDir, 'plans').length).toBe(plansBefore);
+    expect((await s.app.inject({ method: 'GET', url: firstDto.originalUrl })).statusCode).toBe(404);
+    const bundle = (
+      await s.app.inject({ method: 'GET', url: `/api/projects/${p.project.id}` })
+    ).json() as ProjectBundle;
+    expect(bundle.plan).toEqual(dto);
+    expect(bundle.project.thumbnailUrl).toBeNull();
+  });
+
+  it('rejects a second plan with 409 once the document is calibrated, and leaves the first intact', async () => {
     const p = await createProject(s.app);
     const parts = [
       ['meta', planMeta()],
       ['original', png()],
     ] as const;
     expect((await upload(p.project.id, parts)).statusCode).toBe(201);
+    const doc = { ...p.doc, calibration: { p1: { x: 0, y: 0 }, p2: { x: 100, y: 0 }, lengthCm: 80 } };
+    const saved = await s.app.inject({
+      method: 'PUT',
+      url: `/api/projects/${p.project.id}/doc`,
+      payload: { baseRev: 1, doc },
+    });
+    expect(saved.statusCode).toBe(200);
+
     const before = filesIn(s.dataDir, 'plans').length;
     const second = await upload(p.project.id, parts);
     expect(second.statusCode).toBe(409);
