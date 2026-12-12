@@ -123,6 +123,14 @@ export function extractSegments(
     const pts = line.points;
     if (pts.length < 2) continue;
     const idx = rdpIndices(pts, RDP_EPS_FACTOR * o.T);
+    // The skeleton of a band that runs into another band bends near the junction (the medial axes of the two bands
+    // blend over about one thickness). A piece shorter than T between a junction and the next bend is that knee, not
+    // a wall: drop it and let the join stage re-attach the remaining piece to the host.
+    const junctionStart = line.free?.start === false;
+    const junctionEnd = line.free?.end === false;
+    const pieceLen = (a: number, b: number): number => dist(pts[idx[a] as number] as Vec2, pts[idx[b] as number] as Vec2);
+    if (junctionStart && idx.length > 2 && pieceLen(0, 1) < o.T) idx.shift();
+    if (junctionEnd && idx.length > 2 && pieceLen(idx.length - 2, idx.length - 1) < o.T) idx.pop();
     for (let k = 0; k + 1 < idx.length; k++) {
       const i0 = idx[k] as number;
       const i1 = idx[k + 1] as number;
