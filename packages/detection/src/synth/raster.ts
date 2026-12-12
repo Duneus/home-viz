@@ -9,6 +9,34 @@ import type { Rng } from './rng';
 
 export type Rgb3 = readonly [number, number, number];
 
+/** Box-averages `k` x `k` blocks (anti-aliasing for a plan drawn at k times the resolution). */
+export function downsampleBox(img: RgbaImage, k: number): RgbaImage {
+  const width = Math.floor(img.width / k);
+  const height = Math.floor(img.height / k);
+  const data = new Uint8ClampedArray(width * height * 4);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      let r = 0;
+      let g = 0;
+      let b = 0;
+      for (let dy = 0; dy < k; dy++) {
+        for (let dx = 0; dx < k; dx++) {
+          const i = ((y * k + dy) * img.width + x * k + dx) * 4;
+          r += img.data[i] as number;
+          g += img.data[i + 1] as number;
+          b += img.data[i + 2] as number;
+        }
+      }
+      const o = (y * width + x) * 4;
+      data[o] = Math.round(r / (k * k));
+      data[o + 1] = Math.round(g / (k * k));
+      data[o + 2] = Math.round(b / (k * k));
+      data[o + 3] = 255;
+    }
+  }
+  return { width, height, data };
+}
+
 export function createImage(width: number, height: number, fill: Rgb3 = [255, 255, 255]): RgbaImage {
   const data = new Uint8ClampedArray(width * height * 4);
   for (let i = 0; i < width * height; i++) {

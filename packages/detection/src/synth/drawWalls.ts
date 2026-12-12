@@ -6,8 +6,8 @@ import type { WallSolid } from './solids';
 export type WallStyle =
   | { kind: 'filled'; dark: Rgb3 }
   | { kind: 'light-fill'; dark: Rgb3; light: Rgb3 }
-  | { kind: 'hatched-fine'; dark: Rgb3; pitchPx: number; outlinePx: number }
-  | { kind: 'hatched-coarse'; dark: Rgb3; pitchPx: number; outlinePx: number }
+  | { kind: 'hatched-fine'; dark: Rgb3; pitchPx: number; strokePx: number; outlinePx: number }
+  | { kind: 'hatched-coarse'; dark: Rgb3; pitchPx: number; strokePx: number; outlinePx: number }
   | { kind: 'outlined'; dark: Rgb3; outlinePx: number };
 
 /**
@@ -15,7 +15,7 @@ export type WallStyle =
  * for tests.
  *
  * - filled: solid fill; light-fill: interior partitions in a lighter tone;
- * - hatched-fine / hatched-coarse: outline plus diagonal hatch of the given pitch;
+ * - hatched-fine / hatched-coarse: outline plus diagonal hatch of the given pitch (strokes `strokePx` wide along x);
  * - outlined: double line only (the outline of the band).
  */
 export function drawWalls(img: RgbaImage, solids: readonly WallSolid[], s: number, style: WallStyle): Mask {
@@ -45,7 +45,7 @@ export function drawWalls(img: RgbaImage, solids: readonly WallSolid[], s: numbe
       const i = y * w + x;
       if (!all.data[i]) continue;
       const edge = !inner.data[i];
-      const onHatch = hatch && (((x - y) % style.pitchPx) + style.pitchPx) % style.pitchPx === 0;
+      const onHatch = hatch && (((x - y) % style.pitchPx) + style.pitchPx) % style.pitchPx < style.strokePx;
       if (edge || onHatch) put(i, style.dark);
     }
   }

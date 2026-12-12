@@ -233,7 +233,9 @@ function analyse(ctx: Ctx, style: WallStyle): DetectionResult {
     );
   }
   const merged = stage('merge', () => mergeAndBridge(raw, { T, cmPerWorkPx, gray }));
-  const joined = stage('join', () => joinCorners(merged.segments, merged.gaps, { T, cmPerWorkPx }));
+  const joined = stage('join', () =>
+    joinCorners(merged.segments, merged.gaps, { T, cmPerWorkPx, mask: wallMask, gray }),
+  );
   const score = stage('score', () =>
     scoreAndClassify({
       segments: joined.segments,
