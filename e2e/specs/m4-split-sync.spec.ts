@@ -1,3 +1,6 @@
+import type { ProjectDoc } from '@hvm/domain';
+import { fixtureDoc } from '@hvm/domain/testing';
+import type { APIRequestContext } from '@playwright/test';
 import { expect, test } from '../support/test';
 import { type Hvm, settled, stat, view3d } from '../support/view3d';
 
@@ -96,5 +99,66 @@ test('without a scale the 3D pane asks to set it first', async ({ page }) => {
   await expect(page.getByText('Set the scale first')).toBeVisible();
 });
 
-// Needs the real split workspace and project loading from WP-10b; enable once it has merged.
-test.fixme('split view: dragging a wall endpoint in 2D updates the 3D view', async () => {});
+/** Creates a project through the API and seeds the apartment fixture walls with a scale (no WP-20 UI needed). */
+async function seedApartment(request: APIRequestContext, name: string): Promise<string> {
+  const created = await request.post('/api/projects', { data: { name } });
+  expect(created.ok()).toBe(true);
+  const bundle = (await created.json()) as { project: { id: string }; rev: number; doc: ProjectDoc };
+  const apartment = fixtureDoc.apartment();
+  const doc: ProjectDoc = {
+    ...bundle.doc,
+    calibration: { p1: { x: 0, y: 0 }, p2: { x: 100, y: 0 }, lengthCm: 100 },
+    walls: apartment.walls,
+    openings: apartment.openings,
+  };
+  const saved = await request.put(`/api/projects/${bundle.project.id}/doc`, { data: { baseRev: bundle.rev, doc } });
+  expect(saved.ok()).toBe(true);
+  return bundle.project.id;
+}
+
+test('split view: the workspace shows 2D and 3D and a store edit reaches the 3D pane; the PNG carries the project name', async ({
+  page,
+  request,
+  consoleErrors,
+}) => {
+  const name = `Sync flat ${Date.now().toString(36)}`;
+  const id = await seedApartment(request, name);
+  await page.setViewportSize({ width: 1440, height: 860 });
+  await page.goto(`/p/${id}`);
+
+  await expect(page.getByTestId('plan-canvas')).toBeVisible();
+  await expect(view3d(page)).toBeVisible();
+  await settled(page);
+  const before = await stat(page, 'wall-bounds');
+  expect(Number(await stat(page, 'wall-triangles'))).toBeGreaterThan(200);
+  if (process.env.HVM_SHOTS_DIR) await page.screenshot({ path: `${process.env.HVM_SHOTS_DIR}/m4-split.png` });
+
+  await page.evaluate(() => {
+    (window as unknown as HvmWindow).__hvm.mutateDoc('Move wall', (d) => {
+      const walls = Object.values(d.walls);
+      const east = walls.reduce((best, w) => (Math.max(w.a.x, w.b.x) > Math.max(best.a.x, best.b.x) ? w : best));
+      (east.a.x > east.b.x ? east.a : east.b).x += 150;
+    });
+  });
+  await expect.poll(() => stat(page, 'wall-bounds')).not.toBe(before);
+
+  // Export from the header menu: R-66 name with the slugified project name.
+  await page.getByTestId('export-menu').click();
+  const download = page.waitForEvent('download');
+  await page.getByRole('menuitem', { name: '3D view as PNG' }).click();
+  expect((await download).suggestedFilename()).toMatch(/^sync-flat-[a-z0-9]+-layout-1-3d-\d{8}\.png$/);
+  expect(consoleErrors).toEqual([]);
+});
+
+test('3D-only mode and the 2D-only mode mount and unmount the 3D view', async ({ page, request }) => {
+  const id = await seedApartment(request, `Modes ${Date.now().toString(36)}`);
+  await page.setViewportSize({ width: 1200, height: 800 });
+  await page.goto(`/p/${id}`);
+  await settled(page);
+  await page.keyboard.press('1'); // 2D only
+  await expect(view3d(page)).toHaveCount(0);
+  await page.keyboard.press('3'); // 3D only
+  await settled(page);
+  await expect(page.getByTestId('plan-canvas')).toHaveCount(0);
+  expect(Number(await stat(page, 'wall-triangles'))).toBeGreaterThan(200);
+});

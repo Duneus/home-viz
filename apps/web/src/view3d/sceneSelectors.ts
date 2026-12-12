@@ -28,17 +28,8 @@ const warnedIdsOf = memoLast((warnings: ReadonlyMap<Id, Warning[]>): ReadonlySet
   return ids.size === 0 ? NO_WARNED : ids;
 });
 
-/**
- * Placements to tint red (R-50). The warning engine (WP-07) is a stub until it merges; until then nothing is
- * tinted instead of the whole scene failing.
- */
-export function selectWarnedIds(s: AppState): ReadonlySet<Id> {
-  try {
-    return warnedIdsOf(selectWarnings(s));
-  } catch {
-    return NO_WARNED;
-  }
-}
+/** Placements to tint red (R-50). */
+export const selectWarnedIds = (s: AppState): ReadonlySet<Id> => warnedIdsOf(selectWarnings(s));
 
 export type ItemInputs = readonly [placements: readonly Placement[], warned: ReadonlySet<Id>];
 

@@ -44,23 +44,6 @@ function gpuLimitPx(handle: SceneHandle): number {
   return Math.min(MAX_EXPORT_SIDE_PX, handle.gl.capabilities.maxTextureSize, renderbuffer);
 }
 
-/** R-66, with a local fallback while the domain's `exportFileName` is still a stub (WP-07). */
-function fileNameOf(project: string, layout: string, date: Date): string {
-  try {
-    return exportFileName(project, layout, '3d', date);
-  } catch {
-    const slug = (s: string) =>
-      s
-        .normalize('NFKD')
-        .replace(/[̀-ͯ]/g, '')
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, '-')
-        .replace(/^-+|-+$/g, '') || 'untitled';
-    const ymd = `${date.getFullYear()}${String(date.getMonth() + 1).padStart(2, '0')}${String(date.getDate()).padStart(2, '0')}`;
-    return `${slug(project)}-${slug(layout)}-3d-${ymd}.png`;
-  }
-}
-
 /** Renders the live scene from the current camera into an off-screen target, without the UI layer. */
 async function renderPng(handle: SceneHandle, size: ExportSize): Promise<Blob> {
   const { gl, scene, camera } = handle;
@@ -108,7 +91,7 @@ export async function export3dPng(ctx: ExportContext): Promise<void> {
   const state = ctx.store.getState();
   const layoutName = state.view.activeLayoutId ? (state.doc.layouts[state.view.activeLayoutId]?.name ?? '') : '';
   const blob = await renderPng(handle, size);
-  downloadBlob(blob, fileNameOf(ctx.projectName, layoutName, new Date()));
+  downloadBlob(blob, exportFileName(ctx.projectName, layoutName, '3d', new Date()));
   const note = size.capped ? ` (capped from ${chosenScale}x by the graphics card limit)` : '';
   showToast({ message: `3D picture saved: ${size.width} x ${size.height} px${note}.`, kind: 'success' });
 }
