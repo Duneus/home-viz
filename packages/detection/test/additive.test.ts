@@ -1,4 +1,4 @@
-import type { Opening, Wall } from '@hvm/domain';
+import { buildTopology, type Opening, type Wall } from '@hvm/domain';
 import { describe, expect, it } from 'vitest';
 import { type DetectedWall, type DetectionResult, filterAgainstExisting, type SuggestedOpening } from '../src';
 
@@ -150,8 +150,22 @@ describe('filterAgainstExisting (R-20)', () => {
     expect(out.walls[0]).toMatchObject({ a: { x: 0, y: 0 }, b: { x: 100, y: 0 }, danglingA: true, danglingB: true });
   });
 
-  // TODO(WP-01): once buildTopology is implemented, assert that addWalls-style topology sees the joined proposal and
-  // the existing wall as one node (distance <= JOIN_TOLERANCE_CM). The exact-coordinate asserts above already cover
-  // the contract's precondition (exact coincidence).
-  it.skip('TODO(WP-01): buildTopology reports a node for the joined proposal and the existing wall', () => {});
+  it('hands the domain exact node / tee joins (buildTopology)', () => {
+    const host = existingWall('e0', 0, 0, 500, 0);
+    const tail = existingWall('e1', 700, 0, 1000, 0);
+    const out = filterAgainstExisting(
+      resultOf([proposal('w0', 200, 10, 200, 400), proposal('w1', 510, 0, 690, 0)]),
+      { walls: [host, tail], openings: [] },
+    );
+    const rec: Record<string, Wall> = { e0: host, e1: tail };
+    for (const w of out.walls) rec[w.tempId] = { ...host, id: w.tempId, a: w.a, b: w.b, thicknessCm: w.thicknessCm };
+    const topo = buildTopology(rec);
+    expect(topo.ends.w0?.a.kind).toBe('tee');
+    expect(topo.ends.w1?.a.kind).toBe('node');
+    expect(topo.ends.w1?.b.kind).toBe('node');
+    expect(out.walls.map((w) => [w.danglingA, w.danglingB])).toEqual([
+      [false, true],
+      [false, false],
+    ]);
+  });
 });

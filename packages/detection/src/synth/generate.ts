@@ -5,7 +5,7 @@ import { drawWalls, type WallStyle } from './drawWalls';
 import { generateLayout, type LRect } from './layout';
 import { addGaussianNoise, createImage, gaussianBlur, rotateImage } from './raster';
 import { mulberry32, seedFor } from './rng';
-import { openingGaps, wallSolids } from './solids';
+import { wallSolids } from './solids';
 import type { SynthOptions, SynthPlan, SynthVariant } from './types';
 
 const VARIANT_SALT: Record<SynthVariant, number> = {
@@ -77,11 +77,10 @@ export function generatePlan(o: SynthOptions): SynthPlan {
   const pen = new Pen(img, s, rng);
   drawShaded(pen, layout.shaded);
   drawRooms(pen, layout.rooms, layout.walls[0] ? 40 : 40);
-  const solids = wallSolids(layout.walls);
+  const solids = wallSolids(layout.walls, layout.openings);
   drawWalls(
     img,
     solids,
-    openingGaps(layout.walls, layout.openings),
     s,
     wallStyle(o.variant, s, layout.walls, rng.range(0.4, 0.6)),
   );

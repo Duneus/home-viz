@@ -11,7 +11,7 @@ export type WallStyle =
   | { kind: 'outlined'; dark: Rgb3; outlinePx: number };
 
 /**
- * Rasterizes the wall solids with openings cut out, in the given style. Returns the wall-band mask (before styling)
+ * Rasterizes the wall solids (openings are already cut out of them), in the given style. Returns the wall-band mask (before styling)
  * for tests.
  *
  * - filled: solid fill; light-fill: interior partitions in a lighter tone;
@@ -21,7 +21,6 @@ export type WallStyle =
 export function drawWalls(
   img: RgbaImage,
   solids: readonly WallSolid[],
-  gaps: readonly Vec2[][],
   s: number,
   style: WallStyle,
 ): Mask {
@@ -32,10 +31,6 @@ export function drawWalls(
   for (const sol of solids) {
     fillPolygonMask(all, px(sol.poly), 1);
     if (!sol.light || style.kind !== 'light-fill') fillPolygonMask(dark, px(sol.poly), 1);
-  }
-  for (const g of gaps) {
-    fillPolygonMask(all, px(g), 0);
-    fillPolygonMask(dark, px(g), 0);
   }
 
   const put = (i: number, c: Rgb3): void => {
