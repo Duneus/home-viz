@@ -66,18 +66,12 @@ describe('execute', () => {
     expect(store.getState().docVersion).toBe(0);
   });
 
-  it('validate: true checks even when the build checks are off', () => {
+  it('validates every committed op in every build unless the caller opts out', () => {
     const store = makeStore();
-    const env = import.meta.env as Record<string, unknown>;
-    const dev = env.DEV;
-    env.DEV = false;
-    try {
-      expect(() => store.getState().execute('x', writeNaN, { validate: false })).not.toThrow();
-      const other = makeStore();
-      expect(() => other.getState().execute('x', writeNaN, { validate: true })).toThrow(/invalid document/);
-    } finally {
-      env.DEV = dev;
-    }
+    expect(() => store.getState().execute('x', writeNaN)).toThrow(/invalid document/);
+    expect(store.getState().history.past).toHaveLength(0);
+    const other = makeStore();
+    expect(() => other.getState().execute('x', writeNaN, { validate: false })).not.toThrow();
   });
 
   it('merges nudges with the same mergeKey into one step', () => {
@@ -190,7 +184,7 @@ describe('recalibration scales the 3D camera (A§4.6)', () => {
     expect(store.getState().view.camera2D).toEqual({ cx: 5, cy: 6, zoom: 2 });
   });
 
-  it('leaves a null camera and the first calibration alone', () => {
+  it('leaves a null camera alone and resets the camera on the first calibration', () => {
     const store = makeStore();
     store.getState().execute('Calibrate', setCalibration(200));
     store.getState().execute('Recalibrate', setCalibration(300));
@@ -198,7 +192,7 @@ describe('recalibration scales the 3D camera (A§4.6)', () => {
     const other = makeStore();
     other.getState().setCamera3D({ position: [1, 2, 3], target: [0, 0, 0] });
     other.getState().execute('Calibrate', setCalibration(200));
-    expect(other.getState().view.camera3D?.position).toEqual([1, 2, 3]);
+    expect(other.getState().view.camera3D).toBeNull();
   });
 });
 
