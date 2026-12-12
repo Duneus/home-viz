@@ -154,7 +154,7 @@ function run(
     const raw = skeletonize(wallMask);
     const dt = edt(wallMask, 1);
     const T = typicalThicknessPx(wallMask, raw, dt);
-    return { dt, T, skeleton: T > 0 ? pruneSpurs(raw, 1.5 * T) : raw };
+    return { dt, T, skeleton: T > 0 ? pruneSpurs(raw, 1.5 * T, dt) : raw };
   });
   theta = theta0;
   const finish = (r: DetectionResult): DetectionResult => {

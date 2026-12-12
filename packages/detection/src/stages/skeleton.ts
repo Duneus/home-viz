@@ -1,4 +1,5 @@
-import type { Mask } from '../types';
+import type { FloatField, Mask } from '../types';
+import { thicknessFromDt } from './thickness';
 
 /** Padded working copy: one background pixel on every side so neighbour access never branches on the border. */
 export interface Padded {
@@ -157,18 +158,22 @@ function removeStaircaseCorners(pd: Padded): void {
 }
 
 /**
- * Removes branches shorter than `minLengthPx` that end in a junction (end -> junction paths). Isolated skeleton
- * components are never removed here. Runs until stable (max 4 passes) because removing a spur can expose another.
+ * Removes branches that end in a junction (end -> junction paths) and are shorter than `minLengthPx`. With `dt`
+ * (the distance transform of the mask the skeleton came from) the limit of a branch is also capped at 1.5 x its own
+ * thickness (median of 2 x DT along it): the spur of a convex corner of a band W wide is about 0.65 W long and runs
+ * through DT values below W / 2, while a real stub wall of a thin partition meeting a thick one is long compared
+ * with its own thickness, whatever the thickest wall of the plan is. Isolated skeleton components are never removed
+ * here. Runs until stable (max 4 passes) because removing a spur can expose another.
  */
-export function pruneSpurs(skel: Mask, minLengthPx: number): Mask {
+export function pruneSpurs(skel: Mask, minLengthPx: number, dt?: FloatField): Mask {
   const pd = pad(skel);
   if (minLengthPx > 1) {
-    for (let pass = 0; pass < 4; pass++) if (!pruneOnce(pd, minLengthPx)) break;
+    for (let pass = 0; pass < 4; pass++) if (!pruneOnce(pd, minLengthPx, dt)) break;
   }
   return unpad(pd);
 }
 
-function pruneOnce(pd: Padded, minLen: number): boolean {
+function pruneOnce(pd: Padded, minLen: number, dt?: FloatField): boolean {
   const { p, nb } = pd;
   const mark = new Uint8Array(p.length);
   let removedAny = false;
@@ -205,11 +210,23 @@ function pruneOnce(pd: Padded, minLen: number): boolean {
       path.push(next);
       cur = next;
     }
-    if (reachedJunction && path.length < minLen) {
+    if (reachedJunction && path.length < Math.min(minLen, dt ? 1.5 * localThickness(pd, path, dt) : minLen)) {
       for (const q of path) p[q] = 0;
       removedAny = true;
     }
     for (const q of path) mark[q] = 0;
   }
   return removedAny;
+}
+
+/** Thickness (px) of a skeleton path: the median of 2 x DT along it. */
+function localThickness(pd: Padded, path: number[], dt: FloatField): number {
+  const v = path
+    .map((i) => {
+      const x = (i % pd.stride) - 1;
+      const y = Math.floor(i / pd.stride) - 1;
+      return thicknessFromDt(dt.data[y * dt.width + x] as number);
+    })
+    .sort((a, b) => a - b);
+  return v[v.length >> 1] as number;
 }
