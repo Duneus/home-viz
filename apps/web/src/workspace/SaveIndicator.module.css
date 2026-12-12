@@ -1,0 +1,33 @@
+.indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 96px;
+  justify-content: flex-end;
+  font-size: 13px;
+  color: var(--c-text-muted);
+  white-space: nowrap;
+}
+
+.indicator[data-tone="ok"] svg {
+  color: var(--c-success);
+}
+
+.indicator[data-tone="warn"] {
+  color: #8a5a00;
+}
+
+.indicator[data-tone="bad"] {
+  color: var(--c-danger);
+  font-weight: 600;
+}
+
+.spin {
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

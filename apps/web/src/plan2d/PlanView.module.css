@@ -1,0 +1,112 @@
+.root {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: #ebe8e2;
+}
+
+.canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.scene {
+  touch-action: none;
+  outline: none;
+}
+
+.root[data-drop-active] {
+  box-shadow: inset 0 0 0 3px var(--c-accent);
+}
+
+.emptyState {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  width: min(380px, calc(100% - 2 * var(--space-5)));
+  padding: var(--space-6) var(--space-5);
+  border: 2px dashed var(--c-border-strong);
+  border-radius: var(--radius-lg);
+  background: rgb(255 255 255 / 80%);
+  text-align: center;
+  color: var(--c-text-muted);
+  pointer-events: none;
+}
+
+.emptyState h2 {
+  margin: 0;
+  font-size: 17px;
+  color: var(--c-text);
+}
+
+.emptyState button {
+  margin-top: var(--space-2);
+  pointer-events: auto;
+}
+
+.emptyIcon {
+  color: var(--c-text-faint);
+}
+
+.hint {
+  position: absolute;
+  left: 50%;
+  bottom: var(--space-3);
+  transform: translateX(-50%);
+  max-width: calc(100% - 180px);
+  padding: 5px var(--space-3);
+  border-radius: 999px;
+  background: rgb(31 35 40 / 82%);
+  color: #fff;
+  font-size: 12.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+
+.zoomControls {
+  position: absolute;
+  right: var(--space-3);
+  bottom: var(--space-3);
+  display: flex;
+  margin: 0;
+  min-width: 0;
+  padding: 2px;
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-md);
+  background: var(--c-surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.zoomControls > * {
+  display: inline-flex;
+}
+
+.zoomControls button {
+  min-width: 32px;
+  padding: 0;
+}
+
+.inlineText {
+  position: absolute;
+  z-index: 2;
+  width: 110px;
+  transform: translate(8px, -50%);
+  padding: 4px 8px;
+  border: 2px solid var(--c-accent);
+  border-radius: var(--radius-sm);
+  background: var(--c-surface);
+  box-shadow: var(--shadow-md);
+  font-variant-numeric: tabular-nums;
+}
