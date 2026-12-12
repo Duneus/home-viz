@@ -1,5 +1,7 @@
-import { notImplemented, type Vec2 } from '@hvm/domain';
+import type { Vec2 } from '@hvm/domain';
 import type { FloatField, Mask } from '../types';
+import { dist, len, rdpIndices, sub, unit } from './geom';
+import { thicknessFromDt } from './thickness';
 import type { Polyline } from './trace';
 
 export interface RawSegment {
@@ -11,10 +13,126 @@ export interface RawSegment {
   support: number;
 }
 
-/** RDP epsilon 0.4T, +-3 deg regularize, drop > max, extend ends T/2. */
-export const extractSegments: (
+/** Snap tolerance to theta0 + k * 90 degrees (§4.3 4). */
+export const REGULARIZE_DEG = 3;
+const RDP_EPS_FACTOR = 0.4;
+
+const median = (v: number[]): number => {
+  const s = v.slice().sort((x, y) => x - y);
+  return s.length === 0 ? 0 : (s[s.length >> 1] as number);
+};
+
+/** Foreground share of the segment's rectangle, sampled every px along and at 5 positions across (+-0.4 t). */
+export function segmentSupport(a: Vec2, b: Vec2, thicknessPx: number, mask: Mask): number {
+  const l = dist(a, b);
+  const d = unit(sub(b, a));
+  const n = { x: -d.y, y: d.x };
+  const steps = Math.max(1, Math.ceil(l));
+  const across = [-0.4, -0.2, 0, 0.2, 0.4];
+  let hit = 0;
+  let total = 0;
+  for (let s = 0; s <= steps; s++) {
+    const px = a.x + (d.x * l * s) / steps;
+    const py = a.y + (d.y * l * s) / steps;
+    for (const c of across) {
+      const x = Math.floor(px + n.x * c * thicknessPx);
+      const y = Math.floor(py + n.y * c * thicknessPx);
+      total++;
+      if (x >= 0 && y >= 0 && x < mask.width && y < mask.height && mask.data[y * mask.width + x] === 1) hit++;
+    }
+  }
+  return total > 0 ? hit / total : 0;
+}
+
+/** Moves `from` along `dir` while the mask stays foreground, at most `maxLen` px. */
+function extendInMask(from: Vec2, dir: Vec2, maxLen: number, mask: Mask): Vec2 {
+  let best = from;
+  for (let s = 1; s <= Math.ceil(maxLen); s++) {
+    const q = { x: from.x + dir.x * Math.min(s, maxLen), y: from.y + dir.y * Math.min(s, maxLen) };
+    const x = Math.floor(q.x);
+    const y = Math.floor(q.y);
+    if (x < 0 || y < 0 || x >= mask.width || y >= mask.height || mask.data[y * mask.width + x] !== 1) break;
+    best = q;
+  }
+  return best;
+}
+
+/**
+ * §4.3 3-6. Each polyline is simplified with RDP (epsilon 0.4 T); every piece within +-3 degrees of
+ * theta0 + k * 90 degrees is re-fitted to that exact direction through its mean offset; thickness is the median of
+ * 2 x DT along the piece (interior samples only) and pieces thicker than the maximum are dropped, not clamped;
+ * free skeleton ends are extended by T/2 as far as the mask allows (skeletons stop about T/2 short).
+ */
+export function extractSegments(
   lines: Polyline[],
   dt: FloatField,
   wallMask: Mask,
   o: { T: number; theta0Deg: number; maxThicknessPx: number },
-) => RawSegment[] = () => notImplemented('extractSegments', 'WP-04b');
+): RawSegment[] {
+  const out: RawSegment[] = [];
+  let nextId = 1;
+  const dtAt = (p: Vec2): number => {
+    const x = Math.min(dt.width - 1, Math.max(0, Math.floor(p.x)));
+    const y = Math.min(dt.height - 1, Math.max(0, Math.floor(p.y)));
+    return dt.data[y * dt.width + x] as number;
+  };
+  for (const line of lines) {
+    const pts = line.points;
+    if (pts.length < 2) continue;
+    const idx = rdpIndices(pts, RDP_EPS_FACTOR * o.T);
+    for (let k = 0; k + 1 < idx.length; k++) {
+      const i0 = idx[k] as number;
+      const i1 = idx[k + 1] as number;
+      const piece = pts.slice(i0, i1 + 1);
+      let a = pts[i0] as Vec2;
+      let b = pts[i1] as Vec2;
+      if (dist(a, b) < 1) continue;
+
+      const angle = (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI;
+      const rel = ((((angle - o.theta0Deg + 45) % 90) + 90) % 90) - 45;
+      if (Math.abs(rel) <= REGULARIZE_DEG) {
+        const rad = ((angle - rel) * Math.PI) / 180;
+        const d = { x: Math.cos(rad), y: Math.sin(rad) };
+        const n = { x: -d.y, y: d.x };
+        let off = 0;
+        for (const q of piece) off += n.x * q.x + n.y * q.y;
+        off /= piece.length;
+        const snap = (p: Vec2): Vec2 => {
+          const e = n.x * p.x + n.y * p.y - off;
+          return { x: p.x - n.x * e, y: p.y - n.y * e };
+        };
+        a = snap(a);
+        b = snap(b);
+      }
+
+      const margin = Math.min(0.75 * o.T, (piece.length - 1) / 3);
+      const inner = piece.filter((q) => dist(q, pts[i0] as Vec2) >= margin && dist(q, pts[i1] as Vec2) >= margin);
+      const sample = (inner.length >= 3 ? inner : piece).map((q) => thicknessFromDt(dtAt(q)));
+      const thickness = median(sample);
+      if (thickness > o.maxThicknessPx || thickness <= 0) continue;
+      let mean = 0;
+      for (const v of sample) mean += v;
+      mean /= sample.length;
+      let variance = 0;
+      for (const v of sample) variance += (v - mean) ** 2;
+      const cv = mean > 0 ? Math.sqrt(variance / sample.length) / mean : 0;
+
+      const dir = unit(sub(b, a));
+      const freeStart = i0 === 0 && (line.free?.start ?? true);
+      const freeEnd = i1 === pts.length - 1 && (line.free?.end ?? true);
+      if (freeStart) a = extendInMask(a, { x: -dir.x, y: -dir.y }, o.T / 2, wallMask);
+      if (freeEnd) b = extendInMask(b, dir, o.T / 2, wallMask);
+      if (len(sub(b, a)) < 1) continue;
+
+      out.push({
+        id: nextId++,
+        a,
+        b,
+        thicknessPx: thickness,
+        thicknessCv: cv,
+        support: segmentSupport(a, b, thickness, wallMask),
+      });
+    }
+  }
+  return out;
+}
