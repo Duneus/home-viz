@@ -1,13 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  API_ERROR_STATUS,
-  IMAGE_LIMITS,
-  readImageHeader,
-  routePatterns,
-  routes,
-  SUPPORTED_REQUIRED_EXTENSIONS,
-  sniff,
-} from '../src';
+import { API_ERROR_STATUS, IMAGE_LIMITS, routePatterns, routes, SUPPORTED_REQUIRED_EXTENSIONS } from '../src';
 
 describe('routes', () => {
   it('builds URLs', () => {
@@ -36,12 +28,5 @@ describe('file contract', () => {
     expect(IMAGE_LIMITS.workingMaxSide).toBe(8000);
     expect(SUPPORTED_REQUIRED_EXTENSIONS).toContain('KHR_draco_mesh_compression');
     expect(SUPPORTED_REQUIRED_EXTENSIONS).not.toContain('KHR_texture_basisu');
-  });
-
-  it('stubs name their work package until WP-02 lands', () => {
-    expect(() => sniff(new Uint8Array(16))).toThrowError('not implemented: sniff (WP-02)');
-    expect(() => readImageHeader(async () => new Uint8Array(), 0, 'png')).toThrowError(
-      'not implemented: readImageHeader (WP-02)',
-    );
   });
 });
