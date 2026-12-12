@@ -21,7 +21,7 @@ const bundle = (over: Partial<ProjectBundle> = {}): ProjectBundle => ({
   project: { id: 'p1', name: 'Flat on Długa', createdAt: 'x', updatedAt: 'x', thumbnailUrl: null, hasPlan: false },
   doc: createDefaultDoc({ layoutId: 'layout-1', createdAt: '2026-01-01T00:00:00.000Z' }),
   rev: 1,
-  viewState: { ...DEFAULT_VIEW_STATE, step: 'setup', activeLayoutId: 'layout-1' },
+  viewState: { ...DEFAULT_VIEW_STATE, step: 'setup', viewMode: '2d', activeLayoutId: 'layout-1' },
   plan: null,
   modelAssets: [],
   ...over,
