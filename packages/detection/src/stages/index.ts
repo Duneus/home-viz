@@ -1,3 +1,4 @@
+export * from './bands';
 export * from './binarize';
 export * from './consolidate';
 export * from './despeckle';

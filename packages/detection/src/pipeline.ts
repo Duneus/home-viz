@@ -12,6 +12,7 @@ import {
   extractSegments,
   joinCorners,
   mergeAndBridge,
+  pairBands,
   pruneSpurs,
   refineOrientation,
   scoreAndClassify,
@@ -26,6 +27,7 @@ import type {
   DetectionResult,
   DetectionSuggestion,
   FailureReason,
+  GrayImage,
   Mask,
   WorkToWorld,
 } from './types';
@@ -115,6 +117,9 @@ export function runDetection(input: DetectionInput, hooks?: DetectionHooks): Det
   }
 }
 
+type WallStyle = 'filled' | 'outlined';
+const OUTCOME_RANK = { failed: 0, partial: 1, good: 2 } as const;
+
 function run(
   input: DetectionInput,
   hooks: DetectionHooks | undefined,
@@ -124,7 +129,7 @@ function run(
   const stage = <T>(name: StageName, fn: () => T): T => {
     const t0 = now();
     const r = fn();
-    timings[name] = now() - t0;
+    timings[name] = (timings[name] ?? 0) + (now() - t0);
     hooks?.onProgress?.(name, 1);
     return r;
   };
@@ -140,27 +145,63 @@ function run(
   };
   const windowPx = Math.ceil(Math.max(2.5 * params.maxThicknessCm, 125) / cmPerWorkPx);
   const bin = stage('binarize', () => binarize(image, params, { windowPx }));
-  const consolidated = stage('consolidate', () => consolidateFineHatch(bin.mask, cmPerWorkPx));
-  const cleaned = stage('despeckle', () => despeckle(consolidated, cmPerWorkPx, params.minThicknessCm));
+  const gray = toGray(image);
+  const ctx: Ctx = { params, map, cmPerWorkPx, bin, gray, stage, timings };
+
+  // Auto tries filled walls first (§4.2) and falls back to outlined / coarsely hatched ones (R-68) when that does not
+  // give a good result; the better outcome wins and ties stay with filled.
+  const first = analyse(ctx, params.style === 'outlined' ? 'outlined' : 'filled');
+  let result = first;
+  if (params.style === 'auto' && first.outcome !== 'good') {
+    const alt = analyse(ctx, 'outlined');
+    if (OUTCOME_RANK[alt.outcome] > OUTCOME_RANK[first.outcome]) result = alt;
+  }
+  result.timingsMs = timings;
+  if (input.existing) {
+    const existing = input.existing;
+    const base = result;
+    result = stage('additive', () => filterAgainstExisting(base, existing));
+  }
+  return result;
+}
+
+interface Ctx {
+  params: DetectionParams;
+  map: WorkToWorld;
+  cmPerWorkPx: number;
+  bin: { mask: Mask; method: 'otsu' | 'sauvola' | 'color' };
+  gray: GrayImage;
+  stage: <T>(name: StageName, fn: () => T) => T;
+  timings: DetectionResult['timingsMs'];
+}
+
+/** Everything after binarization for one wall style: mask, skeleton, segments, joins, score. */
+function analyse(ctx: Ctx, style: WallStyle): DetectionResult {
+  const { params, map, cmPerWorkPx, bin, gray, stage, timings } = ctx;
+  const ink =
+    style === 'filled'
+      ? stage('consolidate', () => consolidateFineHatch(bin.mask, cmPerWorkPx))
+      : stage('consolidate', () =>
+          pairBands(bin.mask, cmPerWorkPx, { minCm: params.minThicknessCm, maxCm: params.maxThicknessCm }),
+        );
+  const cleaned = stage('despeckle', () => despeckle(ink, cmPerWorkPx, params.minThicknessCm));
   const walls = stage('wallMask', () =>
     buildWallMask(cleaned, cmPerWorkPx, { minCm: params.minThicknessCm, maxCm: params.maxThicknessCm }),
   );
   const wallMask: Mask = walls.mask;
-  const maskOut = { image: wallMask, toWorld: map };
-  let theta = 0;
-  const theta0 = stage('orientation', () => dominantOrientation(toGray(image), wallMask));
+  const theta0 = stage('orientation', () => dominantOrientation(gray, wallMask));
+  let theta = theta0;
 
   const skel = stage('skeleton', () => {
     const raw = skeletonize(wallMask);
     const dt = edt(wallMask, 1);
     const T = typicalThicknessPx(wallMask, raw, dt);
-    return { dt, T, skeleton: T > 0 ? pruneSpurs(raw, 1.5 * T) : raw };
+    return { dt, T, skeleton: T > 0 ? pruneSpurs(raw, 1.5 * T, dt) : raw };
   });
-  theta = theta0;
   const finish = (r: DetectionResult): DetectionResult => {
     r.stats.dominantAngleDeg = theta;
     r.stats.binarization = bin.method;
-    r.mask = maskOut;
+    r.mask = { image: wallMask, toWorld: map };
     r.timingsMs = timings;
     return r;
   };
@@ -191,8 +232,10 @@ function run(
       failed('density', ['shrink-region', 'pick-wall-colour'], timings, null, walls.overThickRemovedFraction),
     );
   }
-  const merged = stage('merge', () => mergeAndBridge(raw, { T, cmPerWorkPx, gray: toGray(image) }));
-  const joined = stage('join', () => joinCorners(merged.segments, merged.gaps, { T, cmPerWorkPx }));
+  const merged = stage('merge', () => mergeAndBridge(raw, { T, cmPerWorkPx, gray }));
+  const joined = stage('join', () =>
+    joinCorners(merged.segments, merged.gaps, { T, cmPerWorkPx, mask: wallMask, gray }),
+  );
   const score = stage('score', () =>
     scoreAndClassify({
       segments: joined.segments,
@@ -209,8 +252,7 @@ function run(
     gaps: joined.gaps,
     map,
   });
-
-  let result: DetectionResult = finish({
+  return finish({
     outcome: score.outcome,
     failureReason: score.failureReason,
     walls: world.walls,
@@ -220,9 +262,4 @@ function run(
     mask: null,
     timingsMs: timings,
   });
-  if (input.existing) {
-    const existing = input.existing;
-    result = stage('additive', () => filterAgainstExisting(result, existing));
-  }
-  return result;
 }

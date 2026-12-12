@@ -362,7 +362,8 @@ describe('property: random sequences of item and layout ops', () => {
           }
         }
       }),
-      { numRuns: 100 },
+      // Fixed seed: this checks the generator's distribution, so it must not depend on luck.
+      { numRuns: 100, seed: 20261212 },
     );
     expect(rejected / total).toBeGreaterThan(0.02);
     expect(rejected / total).toBeLessThan(0.6);
