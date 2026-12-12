@@ -47,3 +47,9 @@ When done, write `docs/handoffs/WP-xx.md` (commit it too), containing:
 6. spike results if your WP owns a spike.
 
 Then reply to the coordinator with: branch name, final commit SHA, and a 10-line or shorter summary.
+
+## Ports (parallel agents)
+Several agents run at once. Never use the default ports for anything you start:
+- E2E: set `HVM_E2E_PORT` to your assigned port (e.g. `HVM_E2E_PORT=5211 pnpm e2e -- specs/...`).
+- `pnpm dev` manual checks: run the server with `HVM_PORT=<assigned+100>` and Vite with `--port <assigned+200>`, or
+  prefer E2E/inject tests instead. Always stop processes you start.

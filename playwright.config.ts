@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
 
-const PORT = 5199;
+const PORT = Number(process.env.HVM_E2E_PORT ?? 5199);
 // One temp data dir per run: the main process creates it, Playwright workers inherit the variable.
 process.env.HVM_E2E_DATA_DIR ??= fs.mkdtempSync(path.join(os.tmpdir(), 'hvm-e2e-'));
 
