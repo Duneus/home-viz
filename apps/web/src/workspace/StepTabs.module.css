@@ -1,0 +1,78 @@
+.tabs {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: var(--radius-md);
+  background: var(--c-bg);
+  border: 1px solid var(--c-border);
+}
+
+.tabs > * {
+  display: inline-flex;
+}
+
+.tab {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 32px;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--c-text-muted);
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.tab:hover {
+  color: var(--c-text);
+}
+
+.tab.selected {
+  background: var(--c-surface);
+  color: var(--c-text);
+  box-shadow: var(--shadow-sm);
+}
+
+.tab[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.number {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--c-border);
+  color: var(--c-text);
+  font-size: 12px;
+}
+
+.selected .number {
+  background: var(--c-accent);
+  color: var(--c-on-accent);
+}
+
+.progress {
+  display: inline-flex;
+  gap: 3px;
+  margin-left: 2px;
+}
+
+.mark {
+  display: inline-grid;
+  place-items: center;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 1.5px solid var(--c-border-strong);
+  color: #fff;
+}
+
+.mark[data-done] {
+  border-color: var(--c-success);
+  background: var(--c-success);
+}

@@ -1,0 +1,70 @@
+.header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  height: 52px;
+  padding: 0 var(--space-4);
+  border-bottom: 1px solid var(--c-border);
+  background: var(--c-surface);
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 8px 6px 4px;
+  border-radius: var(--radius-sm);
+  color: var(--c-text-muted);
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.back:hover {
+  background: rgb(31 35 40 / 7%);
+  color: var(--c-text);
+}
+
+.nameTrigger {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: 280px;
+  height: 34px;
+  padding: 0 var(--space-2);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--c-text);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.nameTrigger:hover {
+  border-color: var(--c-border);
+  background: var(--c-surface-2);
+}
+
+.name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.spacer {
+  flex: 1;
+}
+
+.undoRedo {
+  display: inline-flex;
+}
+
+.undoRedo > * {
+  display: inline-flex;
+}
+
+.undoRedo button {
+  min-width: 34px;
+  padding: 0;
+}

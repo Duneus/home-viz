@@ -1,0 +1,44 @@
+.banners {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+}
+
+.banner {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 40px;
+  padding: 5px var(--space-4);
+  border-bottom: 1px solid var(--c-border);
+  font-size: 13.5px;
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+}
+
+.icon {
+  flex: none;
+}
+
+.info {
+  background: var(--c-accent-soft);
+  color: #164e73;
+}
+
+.warning {
+  background: var(--c-warning-soft);
+  color: #6b4700;
+}
+
+.danger {
+  background: var(--c-danger-soft);
+  color: #8a2418;
+}
+
+.link {
+  font-weight: 600;
+  white-space: nowrap;
+}
