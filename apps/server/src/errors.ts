@@ -1,7 +1,7 @@
+import type {} from '@fastify/static';
 import { API_ERROR_STATUS, type ApiErrorBody, type ApiErrorCode } from '@hvm/shared';
 import type { FastifyError, FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { ZodError } from 'zod';
-import type {} from '@fastify/static';
 
 export class AppError extends Error {
   readonly status: number;
@@ -66,7 +66,7 @@ export function registerErrorHandling(app: FastifyInstance, opts: { spaFallback:
     return reply.status(500).send(body('INTERNAL', 'Internal server error.'));
   });
 
-  app.setNotFoundHandler((request, reply) => {
+  app.setNotFoundHandler(async (request, reply) => {
     const pathname = request.url.split('?')[0] ?? '';
     const isPage = !pathname.startsWith('/api/') && !(pathname.split('/').pop() ?? '').includes('.');
     if (opts.spaFallback && isPage && (request.method === 'GET' || request.method === 'HEAD')) {

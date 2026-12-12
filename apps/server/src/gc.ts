@@ -41,10 +41,12 @@ export function runStartupGc(db: Db, data: DataDir, log: (message: string) => vo
 
   const known: Record<(typeof BUCKETS)[number], Set<string>> = {
     plans: new Set(
-      (db.prepare('SELECT original_file, raster_file FROM plan_files').all() as {
-        original_file: string;
-        raster_file: string;
-      }[]).flatMap((r) => [r.original_file, r.raster_file]),
+      (
+        db.prepare('SELECT original_file, raster_file FROM plan_files').all() as {
+          original_file: string;
+          raster_file: string;
+        }[]
+      ).flatMap((r) => [r.original_file, r.raster_file]),
     ),
     models: new Set((db.prepare('SELECT file FROM model_assets').all() as { file: string }[]).map((r) => r.file)),
     thumbs: new Set(

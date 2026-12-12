@@ -3,7 +3,7 @@ import { routePatterns } from '@hvm/shared';
 import type { FastifyInstance } from 'fastify';
 import type { AppContext } from '../context';
 import { notFound } from '../errors';
-import { type Bucket, BUCKETS, contentTypeOf, FILE_NAME_PATTERNS } from '../storage/files';
+import { BUCKETS, type Bucket, contentTypeOf, FILE_NAME_PATTERNS } from '../storage/files';
 
 const isBucket = (value: string): value is Bucket => (BUCKETS as readonly string[]).includes(value);
 

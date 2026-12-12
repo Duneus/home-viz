@@ -19,8 +19,8 @@ import { registerProjectRoutes } from './routes/projects';
 import { registerSettingsRoutes } from './routes/settings';
 import { DataDir } from './storage/files';
 
-export { DEFAULT_LIMITS, type Limits };
 export { DatabaseError } from './db/connection';
+export { DEFAULT_LIMITS, type Limits };
 
 export interface AppOptions {
   dataDir: string;

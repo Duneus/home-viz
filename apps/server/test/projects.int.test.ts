@@ -1,7 +1,16 @@
 import { createDefaultDoc } from '@hvm/domain';
 import type { ProjectBundle, ProjectSummary, SaveDocResponse } from '@hvm/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createProject, errorOf, placement, startServer, type TestServer, uuid, viewState, withPlacements } from './helpers';
+import {
+  createProject,
+  errorOf,
+  placement,
+  startServer,
+  type TestServer,
+  uuid,
+  viewState,
+  withPlacements,
+} from './helpers';
 
 let s: TestServer;
 beforeAll(async () => {
@@ -140,12 +149,49 @@ describe('PUT /doc', () => {
     const layoutId = Object.keys(created.doc.layouts)[0] as string;
 
     const cases: { doc: unknown; path: string }[] = [
-      { doc: { ...created.doc, openings: { o: { id: 'o', wallId: 'nope', type: 'door', status: 'confirmed', offsetCm: 10, widthCm: 90, heightCm: 205, sillCm: 0, hinge: 'start', swing: 'left', guessedType: null } } }, path: 'doc.openings.o.wallId' },
+      {
+        doc: {
+          ...created.doc,
+          openings: {
+            o: {
+              id: 'o',
+              wallId: 'nope',
+              type: 'door',
+              status: 'confirmed',
+              offsetCm: 10,
+              widthCm: 90,
+              heightCm: 205,
+              sillCm: 0,
+              hinge: 'start',
+              swing: 'left',
+              guessedType: null,
+            },
+          },
+        },
+        path: 'doc.openings.o.wallId',
+      },
       { doc: withPlacements(created.doc, placement('missing-layout')), path: 'doc.placements' },
       { doc: { ...created.doc, layouts: {} }, path: 'doc.layouts' },
       { doc: withPlacements(created.doc, placement(layoutId, { xCm: 1e9 })), path: 'doc.placements' },
       { doc: { ...created.doc, schemaVersion: 99 }, path: 'doc.schemaVersion' },
-      { doc: { ...created.doc, walls: { w: { id: 'w', a: { x: 0, y: 0 }, b: { x: 0.5, y: 0 }, thicknessCm: 12, heightCm: 260, source: 'manual', confidence: null, detectionRunId: null } } }, path: 'doc.walls.w.b' },
+      {
+        doc: {
+          ...created.doc,
+          walls: {
+            w: {
+              id: 'w',
+              a: { x: 0, y: 0 },
+              b: { x: 0.5, y: 0 },
+              thicknessCm: 12,
+              heightCm: 260,
+              source: 'manual',
+              confidence: null,
+              detectionRunId: null,
+            },
+          },
+        },
+        path: 'doc.walls.w.b',
+      },
     ];
     for (const c of cases) {
       const res = await send('PUT', url, { baseRev: 1, doc: c.doc });
@@ -164,7 +210,12 @@ describe('PUT /doc', () => {
     for (const body of [{ doc: created.doc }, { baseRev: -1, doc: created.doc }, { baseRev: 1 }, [], undefined]) {
       expect((await send('PUT', url, body)).statusCode).toBe(400);
     }
-    const text = await s.app.inject({ method: 'PUT', url, headers: { 'content-type': 'application/xml' }, payload: 'x' });
+    const text = await s.app.inject({
+      method: 'PUT',
+      url,
+      headers: { 'content-type': 'application/xml' },
+      payload: 'x',
+    });
     expect(text.statusCode).toBe(415);
     expect(errorOf(text).code).toBe('UNSUPPORTED_MEDIA_TYPE');
   });

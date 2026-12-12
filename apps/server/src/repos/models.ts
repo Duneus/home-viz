@@ -1,6 +1,6 @@
+import type { Quat, Vec3 } from '@hvm/domain';
 import type { ModelAssetDto } from '@hvm/shared';
 import { routes } from '@hvm/shared';
-import type { Quat, Vec3 } from '@hvm/domain';
 import type { Db } from '../db/connection';
 
 export interface ModelAssetRow {

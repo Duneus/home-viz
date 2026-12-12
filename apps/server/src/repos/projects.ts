@@ -1,7 +1,7 @@
 import { DOC_SCHEMA_VERSION, DomainError, migrateDoc, type ProjectDoc, type ViewState } from '@hvm/domain';
 import { type ProjectSummary, routes } from '@hvm/shared';
-import { AppError } from '../errors';
 import type { Db } from '../db/connection';
+import { AppError } from '../errors';
 
 export interface ProjectRow {
   id: string;

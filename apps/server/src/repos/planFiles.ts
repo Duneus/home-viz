@@ -20,7 +20,9 @@ export interface PlanFileRow {
 }
 
 export function getPlanByProject(db: Db, projectId: string): PlanFileRow | null {
-  return (db.prepare('SELECT * FROM plan_files WHERE project_id = ?').get(projectId) as PlanFileRow | undefined) ?? null;
+  return (
+    (db.prepare('SELECT * FROM plan_files WHERE project_id = ?').get(projectId) as PlanFileRow | undefined) ?? null
+  );
 }
 
 export function insertPlan(db: Db, p: Omit<PlanFileRow, 'created_at'> & { created_at: string }): void {

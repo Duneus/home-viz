@@ -33,9 +33,12 @@ export function registerLibraryRoutes(app: FastifyInstance, { db }: AppContext):
     return item;
   };
 
-  app.get(routePatterns.library, async (req): Promise<LibraryListResponse> => ({
-    items: listLibrary(db, ListQuery.parse(req.query)),
-  }));
+  app.get(
+    routePatterns.library,
+    async (req): Promise<LibraryListResponse> => ({
+      items: listLibrary(db, ListQuery.parse(req.query)),
+    }),
+  );
 
   app.post(routePatterns.library, async (req, reply): Promise<LibraryItemDto> => {
     const spec = LibraryItemInputSchema.parse(req.body);

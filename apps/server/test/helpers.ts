@@ -114,7 +114,13 @@ export function pngBytes(width: number, height: number, padTo = 0): Uint8Array {
 
 export function jpegBytes(width: number, height: number): Uint8Array {
   const sof = concat(Uint8Array.of(8), be16(height), be16(width), Uint8Array.of(3, 1, 0x22, 0, 2, 0x11, 1, 3, 0x11, 1));
-  return concat(Uint8Array.of(0xff, 0xd8), Uint8Array.of(0xff, 0xc0), be16(sof.length + 2), sof, Uint8Array.of(0xff, 0xd9));
+  return concat(
+    Uint8Array.of(0xff, 0xd8),
+    Uint8Array.of(0xff, 0xc0),
+    be16(sof.length + 2),
+    sof,
+    Uint8Array.of(0xff, 0xd9),
+  );
 }
 
 export function webpBytes(width: number, height: number): Uint8Array {
@@ -144,7 +150,12 @@ export async function multipart(
   const form = new FormData();
   for (const [name, value] of parts) {
     if (typeof value === 'string') form.append(name, value);
-    else form.append(name, new Blob([value.bytes as BlobPart], { type: value.type ?? 'application/octet-stream' }), value.filename);
+    else
+      form.append(
+        name,
+        new Blob([Buffer.from(value.bytes)], { type: value.type ?? 'application/octet-stream' }),
+        value.filename,
+      );
   }
   const response = new Response(form);
   return {

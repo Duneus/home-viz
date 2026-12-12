@@ -14,7 +14,8 @@ export async function readHeaderOf(file: ReceivedFile, kind: 'png' | 'jpeg' | 'w
   const reader = await openByteReader(file.tmpPath);
   try {
     const header = await readImageHeader(reader.read, reader.size, kind);
-    if (!header) throw fileInvalid(`"${file.field}" is not a readable ${kind.toUpperCase()} image.`, { reason: 'corrupt-header' });
+    if (!header)
+      throw fileInvalid(`"${file.field}" is not a readable ${kind.toUpperCase()} image.`, { reason: 'corrupt-header' });
     return header;
   } finally {
     await reader.close();
@@ -49,7 +50,8 @@ export async function inspectModel(file: ReceivedFile): Promise<'glb' | 'gltf'> 
     let json: unknown;
     if (kind === 'glb') {
       const header = await reader.read(0, 20);
-      const declaredLength = header.length >= 12 ? new DataView(header.buffer, header.byteOffset).getUint32(8, true) : 0;
+      const declaredLength =
+        header.length >= 12 ? new DataView(header.buffer, header.byteOffset).getUint32(8, true) : 0;
       const jsonLength = header.length >= 20 ? new DataView(header.buffer, header.byteOffset).getUint32(12, true) : 0;
       if (declaredLength > reader.size || jsonLength > MAX_GLB_JSON_BYTES || 20 + jsonLength > reader.size) {
         throw fileInvalid('The GLB file is truncated or corrupt.', { reason: 'corrupt' });

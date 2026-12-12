@@ -27,7 +27,10 @@ function planKindOf(original: ReceivedFile): PlanKind {
   const dot = original.filename.lastIndexOf('.');
   const extension = dot >= 0 ? original.filename.slice(dot + 1).toLowerCase() : '';
   if (extension && !PLAN_FORMATS[kind].extensions.includes(extension)) {
-    throw new AppError('UNSUPPORTED_MEDIA_TYPE', `The file extension ".${extension}" does not match its ${kind} content.`);
+    throw new AppError(
+      'UNSUPPORTED_MEDIA_TYPE',
+      `The file extension ".${extension}" does not match its ${kind} content.`,
+    );
   }
   return kind;
 }
@@ -125,7 +128,11 @@ export function registerPlanRoutes(app: FastifyInstance, ctx: AppContext): void 
           downscaled: meta.downscaled ? 1 : 0,
           created_at: now,
         });
-        db.prepare('UPDATE projects SET thumbnail_file = ?, updated_at = ? WHERE id = ?').run(thumbFile, now, projectId);
+        db.prepare('UPDATE projects SET thumbnail_file = ?, updated_at = ? WHERE id = ?').run(
+          thumbFile,
+          now,
+          projectId,
+        );
       })();
       placed.length = 0;
 

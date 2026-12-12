@@ -70,7 +70,9 @@ export class DataDir {
 }
 
 /** A ByteReader over a file on disk, closed by the returned `close`. */
-export async function openByteReader(file: string): Promise<{ read: ByteReader; size: number; close(): Promise<void> }> {
+export async function openByteReader(
+  file: string,
+): Promise<{ read: ByteReader; size: number; close(): Promise<void> }> {
   const handle = await fs.promises.open(file, 'r');
   const { size } = await handle.stat();
   return {
