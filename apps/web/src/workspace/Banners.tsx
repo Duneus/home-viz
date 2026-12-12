@@ -22,6 +22,8 @@ export interface BannerSpec {
   tone: 'info' | 'warning' | 'danger';
   text: string;
   action?: { label: string; action: ActionId } | { label: string; to: string };
+  /** A quieter second button (e.g. "Replace plan" while the scale is not set). */
+  secondary?: { label: string; action: ActionId };
 }
 
 /** The guidance and error banners of plan §5.4/§5.5 and R-14/R-27, in display order. Pure. */
@@ -41,6 +43,7 @@ export function bannersFor(f: BannerFacts): BannerSpec[] {
       tone: 'warning',
       text: 'Set the scale: click Calibrate and measure a known length.',
       action: { label: 'Calibrate', action: 'toolCalibrate' },
+      secondary: { label: 'Wrong plan? Replace it', action: 'importPlan' },
     });
   }
   if (f.step === 'setup' && f.hasPlan && f.calibrated && f.wallCount === 0) {
@@ -93,6 +96,16 @@ export function Banners() {
               <Link to={b.action.to} className={styles.link}>
                 {b.action.label}
               </Link>
+            )}
+            {b.secondary && (
+              <Button
+                size="sm"
+                variant="ghost"
+                data-testid="banner-secondary"
+                onClick={() => runAction(store, (b.secondary as { action: ActionId }).action)}
+              >
+                {b.secondary.label}
+              </Button>
             )}
             {b.action && 'action' in b.action && (
               <Button

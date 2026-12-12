@@ -6,6 +6,8 @@ export default defineConfig({
   plugins: [react()],
   test: {
     name: 'web',
+    // perf and fuzz tests are CPU-bound; the whole workspace runs in parallel, so allow headroom over the 5 s default
+    testTimeout: 30_000,
     environment: 'node',
     include: ['test/**/*.test.{ts,tsx}'],
     setupFiles: ['./test/setup.ts'],

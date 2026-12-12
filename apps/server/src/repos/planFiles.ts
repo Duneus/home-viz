@@ -25,6 +25,24 @@ export function getPlanByProject(db: Db, projectId: string): PlanFileRow | null 
   );
 }
 
+/** True while the project's stored document has no calibration, i.e. nothing is anchored to the plan yet (R-14). */
+export function isUncalibrated(db: Db, projectId: string): boolean {
+  const row = db
+    .prepare("SELECT json_extract(doc, '$.calibration') AS cal FROM projects WHERE id = ?")
+    .get(projectId) as { cal: string | null } | undefined;
+  return row !== undefined && row.cal === null;
+}
+
+/** Removes the plan record; returns its file names so the caller can unlink them after the transaction. */
+export function deletePlan(db: Db, projectId: string): { original_file: string; raster_file: string } | null {
+  const row = db.prepare('SELECT original_file, raster_file FROM plan_files WHERE project_id = ?').get(projectId) as
+    | { original_file: string; raster_file: string }
+    | undefined;
+  if (!row) return null;
+  db.prepare('DELETE FROM plan_files WHERE project_id = ?').run(projectId);
+  return row;
+}
+
 export function insertPlan(db: Db, p: Omit<PlanFileRow, 'created_at'> & { created_at: string }): void {
   db.prepare(
     `INSERT INTO plan_files (id, project_id, original_name, original_file, mime, size_bytes, sha256, raster_file,

@@ -1,0 +1,81 @@
+.preview {
+  display: block;
+  max-width: 100%;
+  max-height: 180px;
+  margin: 0 auto;
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-sm);
+  background: #fff;
+  object-fit: contain;
+}
+
+.fileName {
+  color: var(--c-text-muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.steps li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 20px;
+}
+
+.todo {
+  color: var(--c-text-faint);
+}
+
+.active {
+  color: var(--c-text);
+  font-weight: 600;
+}
+
+.done {
+  color: var(--c-success);
+}
+
+.done::before {
+  content: "✓";
+}
+
+.spinner {
+  animation: spin 0.9s linear infinite;
+  color: var(--c-accent);
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.errorMessage {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-start;
+  padding: var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--c-danger-soft);
+  color: var(--c-danger-hover);
+  overflow-wrap: anywhere;
+}
+
+.errorIcon {
+  flex: none;
+  margin-top: 2px;
+}
+
+.hint {
+  color: var(--c-text-muted);
+  font-size: 13px;
+}

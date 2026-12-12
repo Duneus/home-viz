@@ -75,8 +75,8 @@ describe('seam registries are complete', () => {
 
 describe('stub behaviour', () => {
   it('actions throw a message naming the owner', () => {
-    expect(() => ACTIONS.newLayout.run({ store: fakeStore({ kind: 'none' }) })).toThrowError(
-      'not implemented: actions.layouts.newLayout (WP-42)',
+    expect(() => ACTIONS.toggleWalk.run({ store: fakeStore({ kind: 'none' }) })).toThrowError(
+      'not implemented: actions.walk.toggleWalk (WP-50)',
     );
   });
 
@@ -84,7 +84,7 @@ describe('stub behaviour', () => {
     expect(() => ACTIONS.deleteSelection.run({ store: fakeStore({ kind: 'none' }) })).not.toThrow();
     expect(() =>
       ACTIONS.deleteSelection.run({ store: fakeStore({ kind: 'structure', wallIds: [], openingIds: [] }) }),
-    ).toThrowError('(WP-20)');
+    ).not.toThrow(); // WP-20 landed: nothing selected, nothing to delete
     // WP-30 is implemented: the item actions run and ignore an empty selection.
     expect(() => ACTIONS.deleteSelection.run({ store: fakeStore({ kind: 'items', placementIds: [] }) })).not.toThrow();
     expect(() => ACTIONS.flipSwing.run({ store: fakeStore({ kind: 'items', placementIds: [] }) })).not.toThrow();
