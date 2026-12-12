@@ -1,0 +1,23 @@
+.wrap {
+  display: inline-flex;
+}
+
+/* Disabled controls swallow pointer events in some browsers; let the wrapper receive them instead. */
+.wrap > :disabled,
+.wrap > [aria-disabled="true"] {
+  pointer-events: none;
+}
+
+.bubble {
+  position: fixed;
+  z-index: var(--z-tooltip);
+  max-width: 280px;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  background: #272b30;
+  color: #ffffff;
+  font-size: 12.5px;
+  line-height: 1.4;
+  pointer-events: none;
+  box-shadow: var(--shadow-md);
+}
