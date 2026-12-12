@@ -99,7 +99,13 @@ export function filterAgainstExisting(
           const d = unit(sub(own.b, own.a));
           const hd = sub(host.b, host.a);
           const hit = intersectLines(p, d, host.a, hd);
-          if (hit && hit.u >= 0 && hit.u <= 1 && angleBetweenDeg(d, hd) >= PARALLEL_DEG && dist(p, hit.point) <= 2 * R) {
+          if (
+            hit &&
+            hit.u >= 0 &&
+            hit.u <= 1 &&
+            angleBetweenDeg(d, hd) >= PARALLEL_DEG &&
+            dist(p, hit.point) <= 2 * R
+          ) {
             target = hit.point;
           }
         }

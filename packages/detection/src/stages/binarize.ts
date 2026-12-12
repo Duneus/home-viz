@@ -97,7 +97,10 @@ function sauvolaThresholds(gray: GrayImage, windowPx: number): { t: Float32Array
   const hb = Math.max(1, Math.round(windowPx / 2 / BLOCK));
   const t = new Float32Array(bw * bh);
   const box = (a: Float64Array, x0: number, y0: number, x1: number, y1: number): number =>
-    (a[y1 * iw + x1] as number) - (a[y0 * iw + x1] as number) - (a[y1 * iw + x0] as number) + (a[y0 * iw + x0] as number);
+    (a[y1 * iw + x1] as number) -
+    (a[y0 * iw + x1] as number) -
+    (a[y1 * iw + x0] as number) +
+    (a[y0 * iw + x0] as number);
   for (let by = 0; by < bh; by++) {
     const y0 = Math.max(0, by - hb);
     const y1 = Math.min(bh, by + hb + 1);

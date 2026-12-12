@@ -44,6 +44,49 @@ export function segmentSupport(a: Vec2, b: Vec2, thicknessPx: number, mask: Mask
   return total > 0 ? hit / total : 0;
 }
 
+/**
+ * Refines theta0 from the skeleton itself: the length-weighted median direction of the long straight pieces
+ * (>= 12 T) within 5 degrees of the gradient estimate, averaged with the pieces within 1 degree of that median.
+ * Gradient histograms cannot see the skew of hard 1-bit edges; long pieces can (their angle error is about
+ * 1 px / length). Falls back to `theta0Deg` when there is no such piece.
+ */
+export function refineOrientation(lines: Polyline[], theta0Deg: number, T: number): number {
+  const rels: Array<{ rel: number; w: number }> = [];
+  for (const line of lines) {
+    const idx = rdpIndices(line.points, RDP_EPS_FACTOR * T);
+    for (let k = 0; k + 1 < idx.length; k++) {
+      const a = line.points[idx[k] as number] as Vec2;
+      const b = line.points[idx[k + 1] as number] as Vec2;
+      const l = dist(a, b);
+      if (l < 12 * T) continue;
+      const angle = (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI;
+      const rel = ((((angle - theta0Deg + 45) % 90) + 90) % 90) - 45;
+      if (Math.abs(rel) <= 5) rels.push({ rel, w: l });
+    }
+  }
+  if (rels.length === 0) return theta0Deg;
+  rels.sort((x, y) => x.rel - y.rel);
+  const total = rels.reduce((s, r) => s + r.w, 0);
+  let acc = 0;
+  let med = 0;
+  for (const r of rels) {
+    acc += r.w;
+    if (acc >= total / 2) {
+      med = r.rel;
+      break;
+    }
+  }
+  let num = 0;
+  let den = 0;
+  for (const r of rels) {
+    if (Math.abs(r.rel - med) <= 1) {
+      num += r.rel * r.w;
+      den += r.w;
+    }
+  }
+  return (((theta0Deg + num / den) % 90) + 90) % 90;
+}
+
 /** Moves `from` along `dir` while the mask stays foreground, at most `maxLen` px. */
 function extendInMask(from: Vec2, dir: Vec2, maxLen: number, mask: Mask): Vec2 {
   let best = from;

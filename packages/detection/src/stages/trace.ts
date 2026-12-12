@@ -66,18 +66,12 @@ export function traceSkeleton(skel: Mask): Polyline[] {
   const visited = new Uint8Array(p.length);
   const lines: Polyline[] = [];
 
-  /** Picks the next unvisited non-node neighbour (4-neighbours first) and marks its touching siblings visited. */
+  /** Next unvisited non-node neighbour, 4-neighbours first. */
   const advance = (cur: number): number => {
     let next = -1;
     for (let k = 0; k < 8; k++) {
       const q = cur + (nb[k] as number);
       if (p[q] === 1 && !isNode[q] && !visited[q] && (next < 0 || k % 2 === 0)) next = q;
-    }
-    if (next >= 0) {
-      for (let k = 0; k < 8; k++) {
-        const q = cur + (nb[k] as number);
-        if (q !== next && p[q] === 1 && !isNode[q] && !visited[q] && isAdjacent(q, next, stride)) visited[q] = 1;
-      }
     }
     return next;
   };
@@ -131,10 +125,4 @@ export function traceSkeleton(skel: Mask): Polyline[] {
     if (pts.length >= 4) lines.push({ points: pts, free: { start: false, end: false } });
   }
   return lines;
-}
-
-function isAdjacent(a: number, b: number, stride: number): boolean {
-  const ay = Math.floor(a / stride);
-  const by = Math.floor(b / stride);
-  return Math.abs(ay - by) <= 1 && Math.abs(a - ay * stride - (b - by * stride)) <= 1;
 }

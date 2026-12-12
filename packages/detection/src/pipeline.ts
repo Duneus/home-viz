@@ -1,7 +1,7 @@
 import type { DetectionParams, Rgb, StageName } from '@hvm/domain';
 import { filterAgainstExisting } from './additive';
-import { resampleToWorking } from './image/resample';
 import { toGray } from './image/gray';
+import { resampleToWorking } from './image/resample';
 import { edt } from './morph';
 import {
   binarize,
@@ -13,6 +13,7 @@ import {
   joinCorners,
   mergeAndBridge,
   pruneSpurs,
+  refineOrientation,
   scoreAndClassify,
   skeletonize,
   toWorld,
@@ -101,7 +102,11 @@ const validImage = (img: DetectionInput['roiImage'] | undefined): boolean =>
 export function runDetection(input: DetectionInput, hooks?: DetectionHooks): DetectionResult {
   const timings: DetectionResult['timingsMs'] = {};
   try {
-    if (!validImage(input?.roiImage) || !(typeof input.cmPerPx === 'number' && input.cmPerPx > 0) || !Number.isFinite(input.cmPerPx)) {
+    if (
+      !validImage(input?.roiImage) ||
+      !(typeof input.cmPerPx === 'number' && input.cmPerPx > 0) ||
+      !Number.isFinite(input.cmPerPx)
+    ) {
       return failed('raster-unreadable', []);
     }
     return run(input, hooks, timings);
@@ -110,7 +115,11 @@ export function runDetection(input: DetectionInput, hooks?: DetectionHooks): Det
   }
 }
 
-function run(input: DetectionInput, hooks: DetectionHooks | undefined, timings: DetectionResult['timingsMs']): DetectionResult {
+function run(
+  input: DetectionInput,
+  hooks: DetectionHooks | undefined,
+  timings: DetectionResult['timingsMs'],
+): DetectionResult {
   const now = hooks?.now ?? Date.now;
   const stage = <T>(name: StageName, fn: () => T): T => {
     const t0 = now();
@@ -138,6 +147,7 @@ function run(input: DetectionInput, hooks: DetectionHooks | undefined, timings: 
   );
   const wallMask: Mask = walls.mask;
   const maskOut = { image: wallMask, toWorld: map };
+  let theta = 0;
   const theta0 = stage('orientation', () => dominantOrientation(toGray(image), wallMask));
 
   const skel = stage('skeleton', () => {
@@ -146,24 +156,40 @@ function run(input: DetectionInput, hooks: DetectionHooks | undefined, timings: 
     const T = typicalThicknessPx(wallMask, raw, dt);
     return { dt, T, skeleton: T > 0 ? pruneSpurs(raw, 1.5 * T) : raw };
   });
+  theta = theta0;
   const finish = (r: DetectionResult): DetectionResult => {
-    r.stats.dominantAngleDeg = theta0;
+    r.stats.dominantAngleDeg = theta;
     r.stats.binarization = bin.method;
     r.mask = maskOut;
     r.timingsMs = timings;
     return r;
   };
   if (skel.T <= 0) {
-    return finish(failed('no-segments', ['pick-wall-colour', 'raise-sensitivity', 'shrink-region'], timings, null, walls.overThickRemovedFraction));
+    return finish(
+      failed(
+        'no-segments',
+        ['pick-wall-colour', 'raise-sensitivity', 'shrink-region'],
+        timings,
+        null,
+        walls.overThickRemovedFraction,
+      ),
+    );
   }
   const T = skel.T;
 
   const lines = stage('trace', () => traceSkeleton(skel.skeleton));
-  const raw = stage('segments', () =>
-    extractSegments(lines, skel.dt, wallMask, { T, theta0Deg: theta0, maxThicknessPx: params.maxThicknessCm / cmPerWorkPx }),
-  );
+  const raw = stage('segments', () => {
+    theta = refineOrientation(lines, theta0, T);
+    return extractSegments(lines, skel.dt, wallMask, {
+      T,
+      theta0Deg: theta,
+      maxThicknessPx: params.maxThicknessCm / cmPerWorkPx,
+    });
+  });
   if (raw.length > MAX_SEGMENTS) {
-    return finish(failed('density', ['shrink-region', 'pick-wall-colour'], timings, null, walls.overThickRemovedFraction));
+    return finish(
+      failed('density', ['shrink-region', 'pick-wall-colour'], timings, null, walls.overThickRemovedFraction),
+    );
   }
   const merged = stage('merge', () => mergeAndBridge(raw, { T, cmPerWorkPx, gray: toGray(image) }));
   const joined = stage('join', () => joinCorners(merged.segments, merged.gaps, { T, cmPerWorkPx }));
@@ -176,7 +202,13 @@ function run(input: DetectionInput, hooks: DetectionHooks | undefined, timings: 
       overThickRemovedFraction: walls.overThickRemovedFraction,
     }),
   );
-  const world = toWorld({ segments: joined.segments, joinedEnds: joined.joinedEnds, confidence: score.confidence, gaps: joined.gaps, map });
+  const world = toWorld({
+    segments: joined.segments,
+    joinedEnds: joined.joinedEnds,
+    confidence: score.confidence,
+    gaps: joined.gaps,
+    map,
+  });
 
   let result: DetectionResult = finish({
     outcome: score.outcome,

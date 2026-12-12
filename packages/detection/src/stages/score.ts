@@ -158,8 +158,7 @@ export function scoreAndClassify(args: {
   }
   const cmToM = cmPerWorkPx / 100;
   const lengthM = totalLen * cmToM;
-  const areaM2 =
-    segments.length > 0 ? Math.max(1, (maxX - minX) * cmToM) * Math.max(1, (maxY - minY) * cmToM) : 0;
+  const areaM2 = segments.length > 0 ? Math.max(1, (maxX - minX) * cmToM) * Math.max(1, (maxY - minY) * cmToM) : 0;
   const density = areaM2 > 0 ? lengthM / areaM2 : 0;
   const cycleM2 = segments.length > 0 ? largestCycleAreaPx(segments) * cmToM * cmToM : 0;
 

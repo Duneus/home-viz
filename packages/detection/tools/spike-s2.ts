@@ -2,9 +2,11 @@
  * Spike S2 (A§12): detection speed in JS. Times EDT, open/close, white top-hat and Zhang-Suen on a 4000 x 3000 mask.
  * Run: pnpm --filter @hvm/detection exec tsx tools/spike-s2.ts
  */
+
 import { closeDisk, edt, erodeDisk, openDisk } from '../src/morph';
-import { buildWallMask } from '../src/stages/wallMask';
+import { runDetection } from '../src/pipeline';
 import { pruneSpurs, skeletonize } from '../src/stages/skeleton';
+import { buildWallMask } from '../src/stages/wallMask';
 import type { Mask } from '../src/types';
 
 const W = 4000;
@@ -71,9 +73,9 @@ function run(name: string, mask: Mask): void {
   const total =
     (t['close r=1'] ?? 0) +
     (t['wallMask (open + top-hat)'] ?? 0) +
-    (t['edt'] ?? 0) +
-    (t['skeletonize'] ?? 0) +
-    (t['pruneSpurs'] ?? 0);
+    (t.edt ?? 0) +
+    (t.skeletonize ?? 0) +
+    (t.pruneSpurs ?? 0);
   console.log(`\n${name} (${W}x${H}, ${mask.data.reduce((s, v) => s + v, 0)} fg px)`);
   for (const [k, v] of Object.entries(t)) console.log(`  ${k.padEnd(28)} ${String(v).padStart(6)} ms`);
   console.log(`  ${'close+wallMask+edt+skel+prune'.padEnd(28)} ${String(total).padStart(6)} ms (target <= 2500)`);
@@ -81,3 +83,28 @@ function run(name: string, mask: Mask): void {
 
 run('walls + blocks', floorMask(false));
 run('walls + blocks + clutter', floorMask(true));
+
+/** The whole pipeline on the same floors, rendered as black ink on white RGBA. */
+function runPipeline(name: string, mask: Mask): void {
+  const data = new Uint8ClampedArray(W * H * 4).fill(255);
+  for (let i = 0; i < mask.data.length; i++) if (mask.data[i]) data.fill(0, i * 4, i * 4 + 3);
+  const t0 = performance.now();
+  const r = runDetection({
+    roiImage: { width: W, height: H, data },
+    cmPerPx: CM,
+    params: {
+      roiPx: { x: 0, y: 0, width: W, height: H },
+      colorSamples: [],
+      sensitivity: 0,
+      minThicknessCm: 5,
+      maxThicknessCm: 50,
+      style: 'auto',
+    },
+  });
+  console.log(
+    `\nfull runDetection, ${name}: ${Math.round(performance.now() - t0)} ms -> ${r.outcome}, ${r.walls.length} walls`,
+  );
+  console.log(`  stages: ${JSON.stringify(r.timingsMs)}`);
+}
+runPipeline('walls + blocks', floorMask(false));
+runPipeline('walls + blocks + clutter', floorMask(true));

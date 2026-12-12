@@ -52,7 +52,8 @@ function guessGapType(p0: Vec2, p1: Vec2, T: number, gray: GrayImage): 'door' | 
     for (let o = -half; o <= half; o++) {
       const x = Math.floor(c.x + n.x * o);
       const y = Math.floor(c.y + n.y * o);
-      const dark = x >= 0 && y >= 0 && x < gray.width && y < gray.height && (gray.data[y * gray.width + x] as number) < 128;
+      const dark =
+        x >= 0 && y >= 0 && x < gray.width && y < gray.height && (gray.data[y * gray.width + x] as number) < 128;
       if (dark && !inDark) runs++;
       inDark = dark;
     }
@@ -169,8 +170,7 @@ export function mergeAndBridge(
     for (let k = 1; k < oriented.length; k++) {
       const next = oriented[k] as (typeof oriented)[number];
       const gap = proj(next.a) - reach;
-      const runThickness =
-        run.reduce((s, m) => s + m.s.thicknessPx, 0) / run.length;
+      const runThickness = run.reduce((s, m) => s + m.s.thicknessPx, 0) / run.length;
       const similar = similarThickness(runThickness, next.s.thicknessPx);
       if (gap < SILENT_GAP_T * o.T && similar) {
         run.push(next);
