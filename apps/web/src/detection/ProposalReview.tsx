@@ -1,7 +1,9 @@
 import type { DetectionSuggestion, FailureReason } from '@hvm/detection';
+import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useAppStore, useAppStoreApi } from '../store/store';
 import { Button } from '../ui/Button';
+import { ChevronDown, ChevronUp } from '../ui/icons';
 import styles from './Detection.module.css';
 import { countProposal, isProposalVisible } from './proposal';
 import { drawManually, openDetectionDialog, raiseSensitivityAndRerun } from './review';
@@ -57,6 +59,7 @@ export function suggestionSpec(
 
 /** R-17 / R-19: the review card of a proposal, or the explanation of a failed run. */
 export function ProposalReview() {
+  const [collapsed, setCollapsed] = useState(false);
   const store = useAppStoreApi();
   const dock = usePlanDock();
   const proposal = useAppStore((s) => s.proposal);
@@ -154,57 +157,76 @@ export function ProposalReview() {
     >
       <div className={styles.header}>
         <h2 className={styles.title}>Review detected walls</h2>
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-label={collapsed ? 'Show details' : 'Hide details'}
+          aria-expanded={!collapsed}
+          data-testid="proposal-collapse"
+          onClick={() => setCollapsed(!collapsed)}
+        >
+          {collapsed ? <ChevronDown size={16} aria-hidden="true" /> : <ChevronUp size={16} aria-hidden="true" />}
+        </Button>
         <span className={styles.badge} data-tone={result.outcome} data-testid="proposal-outcome">
           {result.outcome === 'good' ? 'Good' : result.outcome === 'partial' ? 'Partial' : 'Failed'}
         </span>
       </div>
-      {nothingNew ? (
-        <p className={styles.muted} data-testid="proposal-empty">
-          Everything detected is already drawn.
-        </p>
-      ) : (
-        <ul className={styles.stats} data-testid="proposal-stats">
-          <li>
-            <strong>{plural(counts.walls, 'wall', 'walls')}</strong>
-            {counts.openings > 0 && ` and ${plural(counts.openings, 'possible opening', 'possible openings')}`}
-          </li>
-          {counts.lowConfidence > 0 && (
-            <li data-testid="proposal-low">
-              {plural(counts.lowConfidence, 'wall', 'walls')} not certain (orange, dashed)
-            </li>
+      {!collapsed && (
+        <>
+          {nothingNew ? (
+            <p className={styles.muted} data-testid="proposal-empty">
+              Everything detected is already drawn.
+            </p>
+          ) : (
+            <ul className={styles.stats} data-testid="proposal-stats">
+              <li>
+                <strong>{plural(counts.walls, 'wall', 'walls')}</strong>
+                {counts.openings > 0 && ` and ${plural(counts.openings, 'possible opening', 'possible openings')}`}
+              </li>
+              {counts.lowConfidence > 0 && (
+                <li data-testid="proposal-low">
+                  {plural(counts.lowConfidence, 'wall', 'walls')} not certain (orange, dashed)
+                </li>
+              )}
+              {counts.danglingEnds > 0 && (
+                <li data-testid="proposal-dangling">
+                  {plural(counts.danglingEnds, 'loose end', 'loose ends')} (red dots)
+                </li>
+              )}
+            </ul>
           )}
-          {counts.danglingEnds > 0 && (
-            <li data-testid="proposal-dangling">{plural(counts.danglingEnds, 'loose end', 'loose ends')} (red dots)</li>
+          {result.outcome === 'failed' && (
+            <p className={styles.note}>The detector did not trust this result. Check every wall before accepting.</p>
           )}
-        </ul>
+          {partial && result.outcome !== 'failed' && (
+            <p className={styles.note} data-testid="proposal-partial-note">
+              The outline is not closed. Check the red end points.
+            </p>
+          )}
+          {toggleMask}
+          <details className={styles.advanced} data-testid="proposal-legend">
+            <summary>Legend</summary>
+            <ul className={styles.legend} aria-label="Legend">
+              <li>
+                <span className={`${styles.key} ${styles.keyWall}`} />
+                Wall
+              </li>
+              <li>
+                <span className={`${styles.key} ${styles.keyLow}`} />
+                Not certain
+              </li>
+              <li>
+                <span className={`${styles.key} ${styles.keyEnd}`} />
+                Loose end
+              </li>
+              <li>
+                <span className={`${styles.key} ${styles.keyOpening}`} />
+                Possible opening
+              </li>
+            </ul>
+          </details>
+        </>
       )}
-      {result.outcome === 'failed' && (
-        <p className={styles.note}>The detector did not trust this result. Check every wall before accepting.</p>
-      )}
-      {partial && result.outcome !== 'failed' && (
-        <p className={styles.note} data-testid="proposal-partial-note">
-          The outline is not closed. Check the red end points; you can fix gaps after accepting.
-        </p>
-      )}
-      {toggleMask}
-      <ul className={styles.legend} aria-label="Legend">
-        <li>
-          <span className={`${styles.key} ${styles.keyWall}`} />
-          Wall
-        </li>
-        <li>
-          <span className={`${styles.key} ${styles.keyLow}`} />
-          Not certain
-        </li>
-        <li>
-          <span className={`${styles.key} ${styles.keyEnd}`} />
-          Loose end
-        </li>
-        <li>
-          <span className={`${styles.key} ${styles.keyOpening}`} />
-          Possible opening
-        </li>
-      </ul>
       <div className={styles.footer}>
         <Button variant="ghost" data-testid="proposal-discard" onClick={() => discardProposal(store)}>
           Discard

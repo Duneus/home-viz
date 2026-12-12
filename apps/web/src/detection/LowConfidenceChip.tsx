@@ -26,7 +26,8 @@ export function LowConfidenceChip() {
   const lowCount = useAppStore((s) => lowConfidenceWalls(s.doc).length);
   if (!dock || busy || !setup) return null;
 
-  const showSuggestions = suggestions > 0;
+  // Only in the review that follows an Accept: a project opened later shows its dashed suggestions as plain plan.
+  const showSuggestions = suggestions > 0 && reviewIndex !== null;
   const showReview = reviewIndex !== null && lowCount > 0;
   if (!showSuggestions && !showReview) return null;
   const position = reviewIndex !== null && reviewIndex >= 0 ? Math.min(reviewIndex, lowCount - 1) + 1 : null;
@@ -36,7 +37,9 @@ export function LowConfidenceChip() {
       {showSuggestions && (
         <div className={styles.card} style={{ order: 3 }} data-testid="suggestions-bar">
           <div className={styles.bar2}>
-            <span className={styles.barLabel}>{plural(suggestions, 'suggested opening', 'suggested openings')}</span>
+            <span className={`${styles.barLabel} ${styles.barFull}`}>
+              {plural(suggestions, 'suggested opening', 'suggested openings')}
+            </span>
             <Button
               size="sm"
               variant="primary"
