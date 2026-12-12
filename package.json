@@ -16,9 +16,9 @@
     "test:watch": "vitest",
     "bench": "pnpm --filter @hvm/detection run bench",
     "e2e:install": "pnpm --filter @hvm/e2e exec playwright install chromium",
-    "e2e": "pnpm --filter @hvm/web run build && pnpm --filter @hvm/e2e run pw --project=chromium",
-    "e2e:smoke": "pnpm --filter @hvm/web run build && pnpm --filter @hvm/e2e run pw --project=webkit --project=firefox --grep @smoke",
-    "e2e:perf": "pnpm --filter @hvm/web run build && pnpm --filter @hvm/e2e run pw --project=chromium-gpu --grep @perf",
+    "e2e": "VITE_HVM_CHECKS=1 pnpm --filter @hvm/web run build && pnpm --filter @hvm/e2e run pw --project=chromium",
+    "e2e:smoke": "VITE_HVM_CHECKS=1 pnpm --filter @hvm/web run build && pnpm --filter @hvm/e2e run pw --project=webkit --project=firefox --grep @smoke",
+    "e2e:perf": "VITE_HVM_CHECKS=1 pnpm --filter @hvm/web run build && pnpm --filter @hvm/e2e run pw --project=chromium-gpu --grep @perf",
     "verify": "pnpm typecheck && pnpm lint && pnpm test && pnpm bench && pnpm e2e",
     "synth:dump": "pnpm --filter @hvm/detection run synth:dump",
     "fixture:dump": "pnpm --filter @hvm/server run fixture:dump"
