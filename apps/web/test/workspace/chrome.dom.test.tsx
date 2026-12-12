@@ -84,10 +84,10 @@ describe('Toolbar (R-14)', () => {
     expect(store.getState().toasts.map((t) => t.text)).toEqual(['Set the scale first']);
   });
 
-  it('a button whose work package has not landed yet says so instead of failing silently', async () => {
+  it('"Detect walls" opens the detection dialog (WP-21)', async () => {
     const { store } = setup(<Toolbar />, { calibrated: true, plan: true });
     await userEvent.setup().click(screen.getByRole('button', { name: 'Detect walls' }));
-    expect(store.getState().toasts.at(-1)?.text).toMatch(/not available yet/);
+    expect(store.getState().detectionUi.dialogOpen).toBe(true);
   });
 });
 
