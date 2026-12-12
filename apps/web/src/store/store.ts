@@ -10,16 +10,19 @@ import type {
   ViewState,
   WallGeometry,
 } from '@hvm/domain';
-import { notImplemented } from '@hvm/domain';
 import type { ModelAssetDto, PlanFileDto } from '@hvm/shared';
-import type { ReactNode } from 'react';
-import type { StoreApi } from 'zustand/vanilla';
+import { freeze } from 'immer';
+import { createContext, createElement, type ReactNode, useContext } from 'react';
+import { useStore } from 'zustand';
+import { subscribeWithSelector } from 'zustand/middleware';
+import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { ToolOverlay } from '../editor/tools/types';
 import type { Hit } from '../plan2d/hit';
+import { createDocActions } from './docSlice';
 import type { Gesture, GestureInit, GestureMeta } from './gesture';
-import type { HistoryStep } from './history';
-
-const WP = 'WP-10a';
+import { EMPTY_HISTORY, type HistoryStep } from './history';
+import { createSessionActions } from './sessionSlice';
+import { createViewActions } from './viewSlice';
 
 /* ---- Types of the store (A§7.1). Implementations: WP-10a. ---- */
 
@@ -113,9 +116,16 @@ export interface AppState {
   view: ViewState;
 }
 
+export interface ExecuteOptions {
+  /** Steps with the same key within 1 s merge (arrow nudges, R-05d). */
+  mergeKey?: string;
+  /** Validate the result with `ProjectDocSchema` even in a production build (the `mutateDoc` test hook). */
+  validate?: boolean;
+}
+
 export interface DocActions {
   /** Run a domain op as ONE history step. Returns the op's report. */
-  execute<R>(label: string, op: (d: ProjectDoc) => R, opts?: { mergeKey?: string }): R;
+  execute<R>(label: string, op: (d: ProjectDoc) => R, opts?: ExecuteOptions): R;
   undo(): void;
   redo(): void;
   beginGesture(g: GestureInit): void;
@@ -173,12 +183,79 @@ export interface CreateAppStoreArgs {
   modelAssets: readonly ModelAssetDto[];
 }
 
-/** One store per opened project (A§7.1). */
-export const createAppStore: (args: CreateAppStoreArgs) => AppStoreApi = () => notImplemented('createAppStore', WP);
+function defaultDetectionUi(plan: PlanFileDto | null): DetectionUiState {
+  return {
+    dialogOpen: false,
+    status: 'idle',
+    progress: null,
+    draftParams: {
+      roiPx: { x: 0, y: 0, width: plan?.widthPx ?? 0, height: plan?.heightPx ?? 0 },
+      colorSamples: [],
+      sensitivity: 0,
+      minThicknessCm: 5,
+      maxThicknessCm: 50,
+      style: 'auto',
+    },
+    showMask: false,
+    reviewIndex: null,
+  };
+}
+
+/** One store per opened project (A§7.1). The document is frozen deeply; history starts empty. */
+export function createAppStore(args: CreateAppStoreArgs): AppStoreApi {
+  const doc = freeze(args.doc, true);
+  const firstLayout = Object.values(doc.layouts).sort((a, b) => a.sortOrder - b.sortOrder)[0];
+  const active = args.view.activeLayoutId;
+  const view: ViewState = {
+    ...args.view,
+    activeLayoutId: active !== null && active in doc.layouts ? active : (firstLayout?.id ?? null),
+  };
+  const store = createStore<AppStore>()(
+    subscribeWithSelector((setState, getState) => {
+      const access = { getState, setState };
+      return {
+        projectId: args.projectId,
+        doc,
+        docVersion: 0,
+        history: EMPTY_HISTORY,
+        gesture: null,
+        plan: args.plan,
+        raster: null,
+        rasterStatus: args.plan ? 'loading' : 'none',
+        modelAssets: Object.fromEntries(args.modelAssets.map((a) => [a.id, a])),
+        selection: { kind: 'none' },
+        tool: 'select',
+        toolOverlay: null,
+        hover: null,
+        proposal: null,
+        detectionUi: defaultDetectionUi(args.plan),
+        toasts: [],
+        save: { status: 'saved', lastError: null, dirty: false, lastSavedAt: null, fatal: null },
+        modifiers: { alt: false, shift: false, space: false },
+        view,
+        ...createDocActions(access),
+        ...createSessionActions(access),
+        ...createViewActions(access),
+      };
+    }),
+  );
+  return store as AppStoreApi;
+}
 
 /* ---- React bindings ---- */
-export function AppStoreProvider({ children }: { store: AppStoreApi; children: ReactNode }): ReactNode {
-  return children; // WP-10a supplies the context
+const StoreContext = createContext<AppStoreApi | null>(null);
+
+export function AppStoreProvider({ store, children }: { store: AppStoreApi; children: ReactNode }): ReactNode {
+  return createElement(StoreContext.Provider, { value: store }, children);
 }
-export const useAppStore: <T>(selector: (s: AppStore) => T) => T = () => notImplemented('useAppStore', WP);
-export const useAppStoreApi: () => AppStoreApi = () => notImplemented('useAppStoreApi', WP);
+
+export function useAppStoreApi(): AppStoreApi {
+  const store = useContext(StoreContext);
+  if (!store) throw new Error('useAppStoreApi must be used inside <AppStoreProvider>');
+  return store;
+}
+
+/** Selector hook. Select primitives or stable references: a selector returning a fresh object re-renders forever. */
+export function useAppStore<T>(selector: (s: AppStore) => T): T {
+  return useStore(useAppStoreApi(), selector);
+}
