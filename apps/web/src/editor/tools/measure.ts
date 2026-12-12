@@ -1,8 +1,15 @@
-import type { Vec2 } from '@hvm/domain';
+import { snapMeasurePoint, type Vec2 } from '@hvm/domain';
 import { PLAN_COLORS } from '../../plan2d/draw';
+import { SNAP_COLOR } from '../../plan2d/layers/snapHighlight';
 import type { RenderContext } from '../../plan2d/types';
+import { globalStore } from '../../store/globalStore';
+import { selectActivePlacements, selectGeometry } from '../../store/selectors';
 import type { AppStoreApi } from '../../store/store';
+import { constrainAngle } from './calibrate';
 import type { PointerInput, Tool, ToolContext, ToolOverlayOf } from './types';
+
+/** R-52 (M6): the measured points snap to wall corners and faces and to item corners and edges within this many px. */
+export const MEASURE_SNAP_PX = 8;
 
 /** A drag longer than this (CSS px) ends the measurement on release, like a second click would. */
 const DRAG_END_PX = 8;
@@ -38,35 +45,65 @@ function clear(store: AppStoreApi): void {
   store.getState().setOverlay(null);
 }
 
-function complete(store: AppStoreApi, end: Vec2): void {
+/**
+ * Where a click lands. Shift keeps the line at 0/45/90 degrees from the start (and wins over snapping); otherwise the
+ * point snaps to walls and items (R-52, M6), unless Alt is held or snapping is switched off.
+ */
+export function measurePoint(
+  i: PointerInput,
+  store: AppStoreApi,
+  from: Vec2 | null,
+): { point: Vec2; snapped: boolean } {
+  if (i.shift && from) return { point: constrainAngle(from, i.world), snapped: false };
+  if (i.alt || !globalStore.getState().settings.snapping) return { point: i.world, snapped: false };
+  const s = store.getState();
+  const hit = snapMeasurePoint(
+    i.world,
+    selectGeometry(s),
+    selectActivePlacements(s),
+    MEASURE_SNAP_PX * i.cmPerScreenPx,
+  );
+  return { point: hit.point, snapped: hit.target !== null };
+}
+
+function complete(store: AppStoreApi, end: Vec2, snapped: boolean): void {
   if (!start) return;
   phase = 'done';
-  store.getState().setOverlay({ kind: 'measure', a: start, b: end, snapped: false });
+  store.getState().setOverlay({ kind: 'measure', a: start, b: end, snapped });
 }
 
 function press(i: PointerInput, { store }: ToolContext): void {
   if (i.button !== 0) return;
   adopt(store);
   if (phase === 'placing' && start) {
-    complete(store, i.world);
+    const end = measurePoint(i, store, start);
+    complete(store, end.point, end.snapped);
     return;
   }
+  const first = measurePoint(i, store, null);
   phase = 'placing';
-  start = i.world;
+  start = first.point;
   pressedAt = i.screen;
-  store.getState().setOverlay({ kind: 'measure', a: i.world, b: i.world, snapped: false });
+  store.getState().setOverlay({ kind: 'measure', a: first.point, b: first.point, snapped: first.snapped });
 }
 
 function follow(i: PointerInput, { store }: ToolContext): void {
   adopt(store);
   if (phase === 'placing' && start) {
-    store.getState().setOverlay({ kind: 'measure', a: start, b: i.world, snapped: false });
+    const end = measurePoint(i, store, start);
+    store.getState().setOverlay({ kind: 'measure', a: start, b: end.point, snapped: end.snapped });
+  } else if (phase === 'idle') {
+    // Before the first click: show where it would land.
+    const at = measurePoint(i, store, null);
+    if (at.snapped) store.getState().setOverlay({ kind: 'measure', a: at.point, b: null, snapped: true });
+    else if (store.getState().toolOverlay !== null) store.getState().setOverlay(null);
   }
 }
 
 /**
- * Basic measure (M, R-52 as shipped in M1): click two points, or drag between them; the distance is read from the
- * calibrated plan, unsnapped. WP-40 takes this tool over to add snapping and the walkway readout.
+ * Measure (M, R-52): click two points, or drag between them; the distance is read from the calibrated plan. The
+ * points snap to wall corners and faces and to item corners and edges (M6), Shift constrains the line to 0/45/90
+ * degrees, Alt turns snapping off, Esc clears.
  */
 export const measureTool: Tool = {
   id: 'measure',
@@ -74,9 +111,9 @@ export const measureTool: Tool = {
   hint: (s) => {
     const o = s.toolOverlay;
     const measured = o?.kind === 'measure' && o.a && o.b ? formatDistance(distance(o.a, o.b)) : null;
-    if (phase === 'placing' && measured) return `Measuring ${measured}. Click the end point.`;
+    if (phase === 'placing' && measured) return `Measuring ${measured}. Click the end point, Shift for 0/45/90°.`;
     if (phase === 'done' && measured) return `${measured}. Click to measure again, Esc clears`;
-    return 'Click the start point of what you want to measure.';
+    return 'Click the start point. It snaps to walls and items; Alt turns that off.';
   },
   onPointerDown: press,
   onPointerMove: follow,
@@ -84,7 +121,10 @@ export const measureTool: Tool = {
   onPointerUp(i, { store }) {
     adopt(store);
     if (phase !== 'placing' || !start || !pressedAt) return;
-    if (Math.hypot(i.screen.x - pressedAt.x, i.screen.y - pressedAt.y) >= DRAG_END_PX) complete(store, i.world);
+    if (Math.hypot(i.screen.x - pressedAt.x, i.screen.y - pressedAt.y) >= DRAG_END_PX) {
+      const end = measurePoint(i, store, start);
+      complete(store, end.point, end.snapped);
+    }
   },
   cancel({ store }) {
     const had = phase !== 'idle';
@@ -96,9 +136,24 @@ export const measureTool: Tool = {
   },
 };
 
+/** A green ring: "this point is snapped to a wall or an item". */
+function drawSnapMarker(rc: RenderContext, world: Vec2): void {
+  const { ctx, vp } = rc;
+  const p = vp.worldToScreen(world);
+  ctx.beginPath();
+  ctx.arc(p.x, p.y, 8, 0, Math.PI * 2);
+  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = SNAP_COLOR;
+  ctx.stroke();
+}
+
 /** Draws `overlay.kind === 'measure'` (called by layers/overlays.ts): the line and its distance. */
 export function drawMeasureOverlay(rc: RenderContext, overlay: ToolOverlayOf<'measure'>): void {
   const { ctx, vp } = rc;
+  if (overlay.a && !overlay.b) {
+    drawSnapMarker(rc, overlay.a);
+    return;
+  }
   if (!overlay.a || !overlay.b) return;
   const a = vp.worldToScreen(overlay.a);
   const b = vp.worldToScreen(overlay.b);
@@ -119,6 +174,7 @@ export function drawMeasureOverlay(rc: RenderContext, overlay: ToolOverlayOf<'me
     ctx.lineWidth = 2;
     ctx.stroke();
   }
+  if (overlay.snapped) drawSnapMarker(rc, overlay.b);
   const length = distance(overlay.a, overlay.b);
   if (length === 0) return;
   const text = formatDistance(length);

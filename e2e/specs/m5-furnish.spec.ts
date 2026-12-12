@@ -198,8 +198,9 @@ test('furnish a room: add by size, custom box, move, rotate, resize, duplicate, 
 
   await test.step('the layout list shows every item', async () => {
     await page.getByTestId('items-tab-layout').click();
-    await expect(page.getByRole('button', { name: new RegExp(crateName) })).toHaveCount(2);
-    await expect(page.getByRole('button', { name: /Double bed/ })).toHaveCount(1);
+    const panel = page.getByTestId('items-panel'); // not the warnings panel, whose rows are buttons too
+    await expect(panel.getByRole('button', { name: new RegExp(crateName) })).toHaveCount(2);
+    await expect(panel.getByRole('button', { name: /Double bed/ })).toHaveCount(1);
   });
 
   await test.step('3D keeps the three items', async () => {
