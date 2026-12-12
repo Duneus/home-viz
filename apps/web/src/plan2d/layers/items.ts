@@ -14,7 +14,9 @@ export const itemsLayer: Layer = {
     const dimmed = input.step === 'setup';
     for (const p of layoutPlacements(input)) {
       const warned = (input.warnings.get(p.id)?.length ?? 0) > 0;
-      drawItemGlyph(ctx, p, vp.worldToScreen({ x: p.xCm, y: p.yCm }), vp.pxPerCm, { dimmed, warned });
+      // Exports may leave the names out (R-63); the numbered legend is drawn by exportDecor.
+      const label = input.decor ? input.decor.labels : true;
+      drawItemGlyph(ctx, p, vp.worldToScreen({ x: p.xCm, y: p.yCm }), vp.pxPerCm, { dimmed, warned, label });
     }
   },
 };

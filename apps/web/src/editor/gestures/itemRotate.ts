@@ -1,5 +1,6 @@
 import { type Id, setPoses } from '@hvm/domain';
 import type { AppStoreApi } from '../../store/store';
+import { beginArrangeSession } from './arrange';
 import type { GestureController, GesturePointer } from './types';
 
 /** With Shift held the angle is free (1 degree) but sticks to multiples of 90 within this many degrees (R-45). */
@@ -39,6 +40,7 @@ export function beginItemRotate(
   const { xCm, yCm, rotationDeg } = item;
   const startAngle = angleOf(start.world.x - xCm, start.world.y - yCm);
   store.getState().beginGesture({ kind: 'item-rotate', label: `Rotate ${item.name}`, subjectIds: [item.id] });
+  const session = beginArrangeSession(store, [item]);
 
   return {
     move(p) {
@@ -46,8 +48,16 @@ export function beginItemRotate(
       const dy = p.world.y - yCm;
       if (Math.hypot(dx, dy) < 1) return; // on the centre the angle is undefined: keep the last one
       const next = dragRotation(rotationDeg, angleOf(dx, dy) - startAngle, p.shift);
-      store.getState().updateGesture((d) => setPoses(d, { [item.id]: { xCm, yCm, rotationDeg: next } }), {
+      const pose = { xCm, yCm, rotationDeg: next };
+      const { clearances, warnings } = session.evaluate(
+        { [item.id]: pose },
+        { toleranceCm: 0, alt: true, snap: false },
+      );
+      store.getState().updateGesture((d) => setPoses(d, { [item.id]: pose }), {
         sourceView: p.sourceView,
+        snap: null,
+        clearances,
+        warnings,
       });
     },
     commit: () => store.getState().commitGesture(),
