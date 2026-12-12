@@ -173,8 +173,9 @@ describe('AutosaveController', () => {
       await vi.advanceTimersByTimeAsync(300);
       const at: number[] = [];
       let prev = h.calls.length;
-      for (let ms = 1; ms <= 40_000; ms++) {
-        await vi.advanceTimersByTimeAsync(1);
+      // 100 ms steps: the schedule is in whole seconds, and 40 000 single-ms steps time out under parallel load
+      for (let ms = 100; ms <= 40_000; ms += 100) {
+        await vi.advanceTimersByTimeAsync(100);
         if (h.calls.length !== prev) {
           at.push(ms);
           prev = h.calls.length;
