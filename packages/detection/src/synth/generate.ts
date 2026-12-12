@@ -78,12 +78,7 @@ export function generatePlan(o: SynthOptions): SynthPlan {
   drawShaded(pen, layout.shaded);
   drawRooms(pen, layout.rooms, layout.walls[0] ? 40 : 40);
   const solids = wallSolids(layout.walls, layout.openings);
-  drawWalls(
-    img,
-    solids,
-    s,
-    wallStyle(o.variant, s, layout.walls, rng.range(0.4, 0.6)),
-  );
+  drawWalls(img, solids, s, wallStyle(o.variant, s, layout.walls, rng.range(0.4, 0.6)));
   drawOpenings(pen, layout.walls, layout.openings);
   drawDimensions(pen, layout.bounds, layout.walls);
   drawTitleBlock(pen, title);

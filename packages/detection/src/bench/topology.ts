@@ -1,11 +1,4 @@
-import {
-  buildTopology,
-  type EndRef,
-  JOIN_TOLERANCE_CM,
-  MIN_WALL_LENGTH_CM,
-  type Vec2,
-  type Wall,
-} from '@hvm/domain';
+import { buildTopology, type EndRef, JOIN_TOLERANCE_CM, MIN_WALL_LENGTH_CM, type Vec2, type Wall } from '@hvm/domain';
 import { addv, distToSegment, length, mul, projectClamped, type Seg, unit } from './geom';
 
 export interface Arm {

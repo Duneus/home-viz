@@ -153,10 +153,10 @@ describe('filterAgainstExisting (R-20)', () => {
   it('hands the domain exact node / tee joins (buildTopology)', () => {
     const host = existingWall('e0', 0, 0, 500, 0);
     const tail = existingWall('e1', 700, 0, 1000, 0);
-    const out = filterAgainstExisting(
-      resultOf([proposal('w0', 200, 10, 200, 400), proposal('w1', 510, 0, 690, 0)]),
-      { walls: [host, tail], openings: [] },
-    );
+    const out = filterAgainstExisting(resultOf([proposal('w0', 200, 10, 200, 400), proposal('w1', 510, 0, 690, 0)]), {
+      walls: [host, tail],
+      openings: [],
+    });
     const rec: Record<string, Wall> = { e0: host, e1: tail };
     for (const w of out.walls) rec[w.tempId] = { ...host, id: w.tempId, a: w.a, b: w.b, thicknessCm: w.thicknessCm };
     const topo = buildTopology(rec);

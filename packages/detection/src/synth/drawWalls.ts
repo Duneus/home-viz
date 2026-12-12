@@ -18,12 +18,7 @@ export type WallStyle =
  * - hatched-fine / hatched-coarse: outline plus diagonal hatch of the given pitch;
  * - outlined: double line only (the outline of the band).
  */
-export function drawWalls(
-  img: RgbaImage,
-  solids: readonly WallSolid[],
-  s: number,
-  style: WallStyle,
-): Mask {
+export function drawWalls(img: RgbaImage, solids: readonly WallSolid[], s: number, style: WallStyle): Mask {
   const { width: w, height: h } = img;
   const all = createMask(w, h);
   const dark = createMask(w, h);
