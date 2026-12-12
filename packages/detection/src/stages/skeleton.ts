@@ -1,3 +1,4 @@
+import { components } from '../morph/components';
 import type { FloatField, Mask } from '../types';
 import { thicknessFromDt } from './thickness';
 
@@ -122,7 +123,41 @@ export function skeletonize(m: Mask): Mask {
   }
 
   removeStaircaseCorners(pd);
-  return unpad(pd);
+  const skel = unpad(pd);
+  keepEveryComponent(m, skel);
+  return skel;
+}
+
+/**
+ * Zhang-Suen can erase a small blob completely (even-sized squares, slightly irregular blobs). A component must keep
+ * at least one skeleton pixel, so the pixel closest to the centroid of each vanished component is restored.
+ */
+function keepEveryComponent(m: Mask, skel: Mask): void {
+  const { labels, count, bbox } = components(m);
+  if (count === 0) return;
+  const has = new Uint8Array(count);
+  for (let i = 0; i < skel.data.length; i++) {
+    if (skel.data[i] === 1) has[labels[i] as number] = 1;
+  }
+  for (let k = 0; k < count; k++) {
+    if (has[k]) continue;
+    const b = bbox[k] as { x: number; y: number; width: number; height: number };
+    const cx = b.x + (b.width - 1) / 2;
+    const cy = b.y + (b.height - 1) / 2;
+    let best = -1;
+    let bestD = Number.POSITIVE_INFINITY;
+    for (let y = b.y; y < b.y + b.height; y++) {
+      for (let x = b.x; x < b.x + b.width; x++) {
+        const i = y * m.width + x;
+        const d = (x - cx) ** 2 + (y - cy) ** 2;
+        if (labels[i] === k && d < bestD) {
+          bestD = d;
+          best = i;
+        }
+      }
+    }
+    if (best >= 0) skel.data[best] = 1;
+  }
 }
 
 /** A pixel with exactly two set neighbours that touch each other is redundant for 8-connectivity. */
