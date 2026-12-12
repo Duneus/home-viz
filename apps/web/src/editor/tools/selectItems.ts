@@ -2,6 +2,7 @@ import type { Id } from '@hvm/domain';
 import { drawHandleDot, PLAN_COLORS } from '../../plan2d/draw';
 import { itemRotateHandle, layoutPlacements } from '../../plan2d/hit';
 import type { RenderContext } from '../../plan2d/types';
+import { snapTolerance } from '../gestures/arrange';
 import { beginItemDrag, type ItemDragController } from '../gestures/itemDrag';
 import { beginItemRotate } from '../gestures/itemRotate';
 import type { GestureController, GesturePointer } from '../gestures/types';
@@ -25,7 +26,7 @@ let active: { controller: GestureController; drag: ItemDragController | null } |
 
 const gesturePointer = (i: PointerInput): GesturePointer => ({
   world: i.world,
-  toleranceCm: i.cmPerScreenPx * 6,
+  toleranceCm: snapTolerance(i.cmPerScreenPx),
   alt: i.alt,
   shift: i.shift,
   sourceView: i.view,
@@ -44,7 +45,8 @@ function notifyLocked(c: ToolContext): void {
 /**
  * Select behaviour in Furnish (WP-30): the dispatcher in `select.ts` has already selected what was pressed; this
  * starts the gestures. A press on an item (or on the selected group) moves it, a press on the rotation handle
- * rotates it, R / Shift+R during a move turn it by a quarter (A§7.3). Snapping, collisions and clearances are WP-40.
+ * rotates it, R / Shift+R during a move turn it by a quarter (A§7.3). Snapping, collisions and clearances live in
+ * `itemDrag` (WP-40); the pointer's `toleranceCm` is the R-42 snap tolerance.
  */
 export const selectItems: SelectDelegate = {
   cursor(s) {

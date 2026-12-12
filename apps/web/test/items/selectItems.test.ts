@@ -43,7 +43,7 @@ describe('select tool in Furnish: moving items', () => {
   it('pressing an unselected item selects it and a drag moves it as ONE step', () => {
     const store = makeStore();
     const before = store.getState().history.past.length;
-    drag(store, { x: 100, y: 100 }, { x: 160, y: 130 });
+    drag(store, { x: 100, y: 100 }, { x: 160, y: 130 }, { alt: true }); // Alt: no snapping (the p2 item is 10 cm away)
     expect(store.getState().selection).toEqual({ kind: 'items', placementIds: ['p1'] });
     expect([p1(store)?.xCm, p1(store)?.yCm]).toEqual([160, 130]);
     expect(store.getState().history.past.length).toBe(before + 1);
