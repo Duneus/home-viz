@@ -77,7 +77,7 @@ describe('loadProject', () => {
     const { api, bundle } = fakeApi();
     bundle.viewState = null;
     const store = await loadProject('proj-1', { api });
-    expect(store.getState().view).toMatchObject({ step: 'setup', viewMode: '2d', activeLayoutId: 'layout-1' });
+    expect(store.getState().view).toMatchObject({ step: 'setup', viewMode: 'split', activeLayoutId: 'layout-1' });
     closeProject(store);
   });
 

@@ -91,6 +91,16 @@ describe('keyboard dispatcher', () => {
     expect(store.getState().doc.placements.p1?.xCm).toBe(5);
   });
 
+  it('auto-repeat only repeats nudges and undo/redo, never other shortcuts', () => {
+    press('w', { repeat: true });
+    expect(store.getState().tool).toBe('select');
+    press('w');
+    expect(store.getState().tool).toBe('wall');
+    const run = vi.spyOn(ACTIONS.undo, 'run');
+    press('z', { ctrlKey: true, repeat: true });
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+
   it('switches tools, and explains a disabled one with a single toast', () => {
     press('w');
     expect(store.getState().tool).toBe('wall');
