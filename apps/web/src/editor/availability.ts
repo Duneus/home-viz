@@ -116,7 +116,8 @@ export function actionAvailability(i: AvailabilityInput, action: ActionId): Avai
     case 'toggleWalk':
       return needsScale(i) ?? ENABLED;
     case 'importPlan':
-      return i.hasPlan ? disabled('This project already has a plan') : ENABLED;
+      // A wrong upload can be replaced until the scale is set; after that everything is anchored to the plan.
+      return i.hasPlan && i.calibration ? disabled('The scale is set, so the plan can no longer be replaced') : ENABLED;
     case 'recalibrate':
       if (!i.hasPlan) return disabled(IMPORT_PLAN_FIRST);
       return i.calibration ? ENABLED : disabled('Calibrate first');

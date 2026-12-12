@@ -4,8 +4,6 @@ import type { ProjectBundle } from '@hvm/shared';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { setPlanFileDropHandler } from '../src/plan2d/planFileDrop';
-import { getToasts } from '../src/ui/toastStore';
 import { classifyLoadError } from '../src/workspace/useProject';
 import { WorkspaceScreen } from '../src/workspace/WorkspaceScreen';
 
@@ -103,27 +101,28 @@ describe('WorkspaceScreen load (A§7.4, plan §5.5)', () => {
     expect(await screen.findByTestId('workspace-error')).toBeTruthy();
   });
 
-  it('a project without a plan: Browse reports that importing is not there yet instead of failing silently', async () => {
+  it('a project without a plan: Browse opens the file picker of the import flow', async () => {
     vi.stubGlobal('fetch', () => respond(bundle()));
     render(<WorkspaceScreen projectId="p1" compare={null} />);
     await screen.findByTestId('plan-empty-state');
+    const picker = screen.getByTestId('plan-file-input');
+    const opened = vi.fn();
+    picker.addEventListener('click', opened);
     await userEvent.setup().click(screen.getByRole('button', { name: /Browse/ }));
-    await waitFor(() => expect(getToasts().map((t) => t.message)).toContain('Import plan is not available yet.'));
+    expect(opened).toHaveBeenCalledTimes(1);
   });
 
-  it('hands a dropped plan file to the import flow once it registers a handler', async () => {
+  it('a file dropped on the plan view reaches the import flow, which refuses what is not a plan inline', async () => {
     vi.stubGlobal('fetch', () => respond(bundle()));
-    const received: File[] = [];
-    const off = setPlanFileDropHandler((f) => received.push(f));
     render(<WorkspaceScreen projectId="p1" compare={null} />);
     const view = await screen.findByTestId('plan-view');
-    const file = new File(['x'], 'plan.png', { type: 'image/png' });
+    const file = new File(['this is not an image'], 'plan.png', { type: 'image/png' });
     const drop = new Event('drop', { bubbles: true, cancelable: true });
     Object.assign(drop, { dataTransfer: { files: [file], types: ['Files'] } });
     view.dispatchEvent(drop);
-    expect(received).toEqual([file]);
     expect(drop.defaultPrevented).toBe(true); // the browser must not navigate to the file
-    off();
+    const error = await screen.findByTestId('import-error-message');
+    expect(error.textContent).toContain("isn't a supported plan file");
   });
 });
 
