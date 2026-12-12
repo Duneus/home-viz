@@ -146,7 +146,7 @@ test('import a Z-up model, fix its orientation, set its size, place it and see i
     await page.getByTestId('items-tab-library').click();
     const tiles = page.getByTestId('items-panel').locator('[data-testid^="library-item-"]', { hasText: chairName });
     await expect(tiles).toHaveCount(2);
-    await tiles.first().locator('button').first().click();
+    await tiles.first().click();
     await expect.poll(async () => (await placementsOf(page)).filter((p) => p.name === chairName).length).toBe(2);
     await expect.poll(() => stat(page, 'model-instances')).toBe('2');
     expect(await stat(page, 'model-draw-calls')).toBe('2'); // the same asset: still two draw calls
@@ -213,8 +213,8 @@ test('every kind of model imports: Y-up, mm-scaled, Draco, meshopt, multi-mesh, 
     await expect.poll(() => stat(page, 'model-instances')).toBe('1');
     await page.getByTestId('items-tab-library').click();
     const tile = page.locator('[data-testid^="library-item-"]', { hasText: name });
-    await tile.locator('button').first().click();
-    await tile.locator('button').first().click();
+    await tile.click();
+    await tile.click();
     await expect.poll(() => stat(page, 'model-instances')).toBe('3');
     await settled(page);
     expect(await stat(page, 'model-draw-calls')).toBe('3');

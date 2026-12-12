@@ -1,11 +1,32 @@
 import type { DimsCm, Quat } from '@hvm/domain';
-import { Grid, Html, OrbitControls } from '@react-three/drei';
+import { Grid, OrbitControls } from '@react-three/drei';
 import { Canvas, useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
-import type { Group } from 'three';
+import { CanvasTexture, type Group, SRGBColorSpace } from 'three';
 import { buildNormalized, renormalize } from '../../view3d/models/normalize';
 
 export type CaptureThumb = () => Promise<Blob | null>;
+
+let labelTexture: CanvasTexture | null = null;
+
+/** "FRONT" painted on a texture and laid on the floor (text in 3D must not use a network font, A§3.3). */
+function frontLabelTexture(): CanvasTexture {
+  if (labelTexture) return labelTexture;
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 80;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    ctx.fillStyle = '#2f6fdd';
+    ctx.font = '700 56px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('FRONT', 128, 42);
+  }
+  labelTexture = new CanvasTexture(canvas);
+  labelTexture.colorSpace = SRGBColorSpace;
+  return labelTexture;
+}
 
 const BACKGROUND = '#f1efea';
 const THUMB_SIZE = 256;
@@ -36,7 +57,7 @@ function PreviewScene({ root, orientation, dims, frameKey, onCapture }: ScenePro
   // biome-ignore lint/correctness/useExhaustiveDependencies: frameKey is the trigger, dims are read once
   useEffect(() => {
     const longest = Math.max(dims.widthCm, dims.depthCm, dims.heightCm) / 100;
-    const r = Math.max(longest, 0.3) * 1.9;
+    const r = Math.max(longest, 0.3) * 2.6;
     camera.position.set(r * 0.75, r * 0.65, r * 1.0);
     camera.lookAt(0, dims.heightCm / 200, 0);
     invalidate();
@@ -66,7 +87,7 @@ function PreviewScene({ root, orientation, dims, frameKey, onCapture }: ScenePro
     });
   }, [gl, scene, camera, invalidate, onCapture]);
 
-  const frontZ = dims.depthCm / 200 + 0.35;
+  const frontZ = dims.depthCm / 200 + 0.3;
   return (
     <>
       <color attach="background" args={[BACKGROUND]} />
@@ -95,14 +116,10 @@ function PreviewScene({ root, orientation, dims, frameKey, onCapture }: ScenePro
             <coneGeometry args={[0.08, 0.16, 16]} />
             <meshBasicMaterial color="#2f6fdd" />
           </mesh>
-          <Html position={[0, 0.02, 0.32]} center style={{ pointerEvents: 'none' }}>
-            <span
-              data-testid="glb-front-label"
-              style={{ font: '700 11px system-ui, sans-serif', letterSpacing: '0.08em', color: '#2f6fdd' }}
-            >
-              FRONT
-            </span>
-          </Html>
+          <mesh position={[0, 0.002, 0.36]} rotation={[-Math.PI / 2, 0, 0]}>
+            <planeGeometry args={[0.5, 0.16]} />
+            <meshBasicMaterial map={frontLabelTexture()} transparent depthWrite={false} />
+          </mesh>
         </group>
       </group>
       <OrbitControls makeDefault target={[0, dims.heightCm / 200, 0]} maxPolarAngle={Math.PI / 2 - 0.02} />
