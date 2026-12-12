@@ -264,7 +264,7 @@ describe('runDetection never throws (fuzz)', () => {
       }
       for (const sensitivity of [-2, 0, 2] as const) failedOk(runDetection(inputFor(img, 1.5, { sensitivity })));
     }
-  });
+  }, 30_000); // 12 full pipeline runs; CPU-bound, so give headroom when the whole workspace runs in parallel
 
   it('survives unreadable rasters and garbage parameters', () => {
     const good = solidImage(20, 20, [255, 255, 255, 255]);
