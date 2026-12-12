@@ -1,0 +1,50 @@
+.field {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  height: 32px;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--c-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--c-surface);
+}
+
+.field:hover {
+  border-color: var(--c-text-faint);
+}
+
+.field:focus-within {
+  border-color: var(--c-accent);
+  box-shadow: 0 0 0 2px var(--c-accent-soft);
+}
+
+.input {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font-variant-numeric: tabular-nums;
+}
+
+.input:disabled {
+  color: var(--c-text-faint);
+  cursor: not-allowed;
+}
+
+.unit {
+  flex: none;
+  padding-left: var(--space-1);
+  color: var(--c-text-faint);
+  font-size: 12px;
+}
+
+/* R-29: invalid input gets a red outline and is never committed. */
+.invalid,
+.invalid:hover,
+.invalid:focus-within {
+  border-color: var(--c-danger);
+  box-shadow: 0 0 0 2px var(--c-danger-soft);
+}
