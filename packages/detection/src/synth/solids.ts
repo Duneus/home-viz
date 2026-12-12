@@ -1,14 +1,10 @@
-import { JOIN_TOLERANCE_CM, type Vec2 } from '@hvm/domain';
-import { addv, dist, mul, unit } from '../bench/geom';
-import { junctionsOf } from '../bench/topology';
+import { computeWallGeometry, type Opening, type Vec2, type Wall } from '@hvm/domain';
 import type { LayoutOpening, LayoutWall } from './layout';
 
 /**
- * SEAM: what the generator rasterizes for the walls (A§5.5 `drawWalls`). Until WP-01 delivers
- * `computeWallGeometry`, every wall is a plain rectangle along its centre-line; an end that is joined to another
- * wall is extended by half its thickness so corners fill in. When the domain solids land, only `wallSolids` and
- * `openingGaps` have to switch to the domain's solid polygons and cut pieces; `drawWalls` and everything after it
- * stay as they are.
+ * What the generator rasterizes for the walls (A§5.5 `drawWalls`): the domain wall solids of `computeWallGeometry`,
+ * so the ground truth matches the contract (mitred corners, tee trims, free-end caps). Openings are passed as
+ * confirmed, which makes the domain cut them out of the band: each wall contributes its `pieces`.
  */
 export interface WallSolid {
   wall: number;
@@ -17,39 +13,44 @@ export interface WallSolid {
   light: boolean;
 }
 
-export function wallSolids(walls: readonly LayoutWall[]): WallSolid[] {
-  const joined = new Set<string>();
-  for (const j of junctionsOf(walls)) {
-    for (const i of j.walls) {
-      const w = walls[i] as LayoutWall;
-      if (dist(w.a, j.point) <= JOIN_TOLERANCE_CM) joined.add(`${i}:a`);
-      if (dist(w.b, j.point) <= JOIN_TOLERANCE_CM) joined.add(`${i}:b`);
-    }
-  }
-  return walls.map((w, i) => {
-    const u = unit(w);
-    const h = w.thicknessCm / 2;
-    const n = { x: -u.y * h, y: u.x * h };
-    const a = joined.has(`${i}:a`) ? addv(w.a, mul(u, -h)) : w.a;
-    const b = joined.has(`${i}:b`) ? addv(w.b, mul(u, h)) : w.b;
-    return {
-      wall: i,
-      poly: [addv(a, n), addv(b, n), addv(b, mul(n, -1)), addv(a, mul(n, -1))],
-      light: w.kind === 'interior',
+const HEIGHT_CM = 250;
+
+export function wallSolids(walls: readonly LayoutWall[], openings: readonly LayoutOpening[]): WallSolid[] {
+  const wallRec: Record<string, Wall> = {};
+  walls.forEach((w, i) => {
+    wallRec[`w${i}`] = {
+      id: `w${i}`,
+      a: w.a,
+      b: w.b,
+      thicknessCm: w.thicknessCm,
+      heightCm: HEIGHT_CM,
+      source: 'manual',
+      confidence: null,
+      detectionRunId: null,
     };
   });
-}
-
-/** Rectangles (cm) to cut out of the wall band for every door, window and passage. */
-export function openingGaps(walls: readonly LayoutWall[], openings: readonly LayoutOpening[]): Vec2[][] {
-  return openings.map((o) => {
-    const w = walls[o.wall] as LayoutWall;
-    const u = unit(w);
-    const h = w.thicknessCm / 2 + 3;
-    const n = { x: -u.y * h, y: u.x * h };
-    const c = addv(w.a, mul(u, o.offsetCm));
-    const s = addv(c, mul(u, -o.widthCm / 2));
-    const e = addv(c, mul(u, o.widthCm / 2));
-    return [addv(s, n), addv(e, n), addv(e, mul(n, -1)), addv(s, mul(n, -1))];
+  const openingRec: Record<string, Opening> = {};
+  openings.forEach((o, i) => {
+    openingRec[`o${i}`] = {
+      id: `o${i}`,
+      wallId: `w${o.wall}`,
+      type: o.type,
+      status: 'confirmed',
+      offsetCm: o.offsetCm,
+      widthCm: o.widthCm,
+      heightCm: o.type === 'window' ? 120 : 205,
+      sillCm: o.type === 'window' ? 90 : 0,
+      hinge: o.hinge,
+      swing: o.swing === 1 ? 'left' : 'right',
+      guessedType: null,
+    };
   });
+  const geo = computeWallGeometry(wallRec, openingRec);
+  const out: WallSolid[] = [];
+  walls.forEach((w, i) => {
+    const solid = geo.solids[`w${i}`];
+    if (!solid) return;
+    for (const poly of solid.pieces) out.push({ wall: i, poly, light: w.kind === 'interior' });
+  });
+  return out;
 }

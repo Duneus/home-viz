@@ -87,6 +87,29 @@ export function refineOrientation(lines: Polyline[], theta0Deg: number, T: numbe
   return (((theta0Deg + num / den) % 90) + 90) % 90;
 }
 
+/** Total least squares line through the points (centroid + unit direction); null for fewer than 6 points. */
+function fitLine(pts: Vec2[]): { c: Vec2; d: Vec2 } | null {
+  if (pts.length < 6) return null;
+  let cx = 0;
+  let cy = 0;
+  for (const p of pts) {
+    cx += p.x;
+    cy += p.y;
+  }
+  cx /= pts.length;
+  cy /= pts.length;
+  let sxx = 0;
+  let sxy = 0;
+  let syy = 0;
+  for (const p of pts) {
+    sxx += (p.x - cx) ** 2;
+    sxy += (p.x - cx) * (p.y - cy);
+    syy += (p.y - cy) ** 2;
+  }
+  const ang = 0.5 * Math.atan2(2 * sxy, sxx - syy);
+  return { c: { x: cx, y: cy }, d: { x: Math.cos(ang), y: Math.sin(ang) } };
+}
+
 /** Moves `from` along `dir` while the mask stays foreground, at most `maxLen` px. */
 function extendInMask(from: Vec2, dir: Vec2, maxLen: number, mask: Mask): Vec2 {
   let best = from;
@@ -123,6 +146,15 @@ export function extractSegments(
     const pts = line.points;
     if (pts.length < 2) continue;
     const idx = rdpIndices(pts, RDP_EPS_FACTOR * o.T);
+    // The skeleton of a band that runs into another band bends near the junction (the medial axes of the two bands
+    // blend over about one thickness). A piece shorter than T between a junction and the next bend is that knee, not
+    // a wall: drop it and let the join stage re-attach the remaining piece to the host.
+    const junctionStart = line.free?.start === false;
+    const junctionEnd = line.free?.end === false;
+    const pieceLen = (a: number, b: number): number =>
+      dist(pts[idx[a] as number] as Vec2, pts[idx[b] as number] as Vec2);
+    if (junctionStart && idx.length > 2 && pieceLen(0, 1) < o.T) idx.shift();
+    if (junctionEnd && idx.length > 2 && pieceLen(idx.length - 2, idx.length - 1) < o.T) idx.pop();
     for (let k = 0; k + 1 < idx.length; k++) {
       const i0 = idx[k] as number;
       const i1 = idx[k + 1] as number;
@@ -146,6 +178,18 @@ export function extractSegments(
         };
         a = snap(a);
         b = snap(b);
+      } else if (dist(a, b) >= 4 * o.T) {
+        // oblique piece: least-squares line through the skeleton points away from the ends, where the knees of a
+        // junction bend the endpoints sideways; the endpoints are then projected onto that line
+        const fit = fitLine(piece.filter((q) => dist(q, a) >= 0.75 * o.T && dist(q, b) >= 0.75 * o.T));
+        if (fit) {
+          const project = (p: Vec2): Vec2 => {
+            const t = (p.x - fit.c.x) * fit.d.x + (p.y - fit.c.y) * fit.d.y;
+            return { x: fit.c.x + fit.d.x * t, y: fit.c.y + fit.d.y * t };
+          };
+          a = project(a);
+          b = project(b);
+        }
       }
 
       const margin = Math.min(0.75 * o.T, (piece.length - 1) / 3);

@@ -1,7 +1,8 @@
 import type { Vec2 } from '@hvm/domain';
+import type { GrayImage, Mask } from '../types';
 import { angleBetweenDeg, closestOnSegment, dist, intersectLines, len, sub, unit } from './geom';
-import type { GapPx } from './merge';
-import type { RawSegment } from './segments';
+import { BRIDGE_MAX_CM, BRIDGE_MIN_CM, type GapPx, guessGapType } from './merge';
+import { type RawSegment, segmentSupport } from './segments';
 
 /** Keyed by segment id. */
 export type JoinedEnds = Map<number, { a: boolean; b: boolean }>;
@@ -11,6 +12,11 @@ export const PRUNE_LENGTH_CM = 30;
 export const JOIN_RADIUS_MIN_CM = 15;
 /** Lines closer than this are treated as collinear: no intersection is computed, the ends meet at their midpoint. */
 const PARALLEL_DEG = 15;
+/** End-gap bridge: minimum angle to the wall it runs into, and the mask support above which the gap is not empty. */
+const BRIDGE_MIN_ANGLE_DEG = 30;
+const BRIDGE_MAX_SUPPORT = 0.3;
+/** A wall must be at least this long to be extended through a doorway. */
+const BRIDGE_MIN_WALL_CM = 100;
 
 interface End {
   seg: number; // index into the working array
@@ -51,7 +57,7 @@ function leastSquaresPoint(lines: Array<{ p: Vec2; d: Vec2 }>): Vec2 | null {
 export function joinCorners(
   segs: RawSegment[],
   gaps: GapPx[],
-  o: { T: number; cmPerWorkPx: number },
+  o: { T: number; cmPerWorkPx: number; mask?: Mask; gray?: GrayImage },
 ): { segments: RawSegment[]; gaps: GapPx[]; joinedEnds: JoinedEnds } {
   const R = Math.max(o.T, JOIN_RADIUS_MIN_CM / o.cmPerWorkPx);
   const work = segs.map((s) => ({ ...s, a: { ...s.a }, b: { ...s.b } }));
@@ -136,6 +142,68 @@ export function joinCorners(
     }
   });
 
+  // 2b. End-gap bridge: a free end whose own direction runs into another wall 50-250 cm away across empty mask is a
+  // wall that continues through a doorway (typically a door right next to a corner, where no second collinear piece
+  // exists to bridge to). The wall is extended to that wall and the gap becomes a suggested opening.
+  const clusterEnds = new Map<number, number[]>(clusters);
+  const newGaps: GapPx[] = [];
+  if (o.mask) {
+    const bridgeMin = BRIDGE_MIN_CM / o.cmPerWorkPx;
+    const bridgeMax = BRIDGE_MAX_CM / o.cmPerWorkPx;
+    let synthetic = -1;
+    ends.forEach((e, ei) => {
+      if (clusterOf.has(ei) || teeHost.has(ei)) return;
+      const s = work[e.seg] as RawSegment;
+      // only a wall that is attached to the structure at its other end can be "going through a doorway": the loose end
+      // of a furniture line or a stray stroke is not
+      const otherEnd = 2 * e.seg + (e.which === 'a' ? 1 : 0);
+      if (!clusterOf.has(otherEnd) && !teeHost.has(otherEnd)) return;
+      if (len(sub(s.b, s.a)) < Math.max(3 * o.T, BRIDGE_MIN_WALL_CM / o.cmPerWorkPx)) return;
+      const p = pointOf(s, e.which);
+      const d0 = unit(sub(s.b, s.a));
+      const d = e.which === 'b' ? d0 : { x: -d0.x, y: -d0.y };
+      let best: { host: number; x: Vec2; t: number } | null = null;
+      work.forEach((host, hi) => {
+        if (hi === e.seg) return;
+        const hv = sub(host.b, host.a);
+        if (angleBetweenDeg(d, hv) < BRIDGE_MIN_ANGLE_DEG) return;
+        const hit = intersectLines(p, d, host.a, hv);
+        if (!hit || hit.t < bridgeMin - host.thicknessPx / 2 || hit.t > bridgeMax) return;
+        const slack = R / Math.max(len(hv), 1e-9);
+        if (hit.u < -slack || hit.u > 1 + slack) return;
+        if (!best || hit.t < best.t) best = { host: hi, x: hit.point, t: hit.t };
+      });
+      if (!best) return;
+      const { host, x, t } = best as { host: number; x: Vec2; t: number };
+      const hs = work[host] as RawSegment;
+      const face = { x: x.x - d.x * (hs.thicknessPx / 2), y: x.y - d.y * (hs.thicknessPx / 2) };
+      if (dist(p, face) < 1) return;
+      if (segmentSupport(p, face, s.thicknessPx, o.mask as Mask) > BRIDGE_MAX_SUPPORT) return;
+      // a host end near the hit point makes a corner: both ends meet there; otherwise the wall tees onto the host
+      const hostEndIdx = [2 * host, 2 * host + 1].find(
+        (k) => !clusterOf.has(k) && !teeHost.has(k) && dist(pointOf(hs, (ends[k] as End).which), x) <= R,
+      );
+      if (e.which === 'a') s.a = { ...x };
+      else s.b = { ...x };
+      if (hostEndIdx !== undefined) {
+        const he = ends[hostEndIdx] as End;
+        if (he.which === 'a') hs.a = { ...x };
+        else hs.b = { ...x };
+        const key = synthetic--;
+        clusterEnds.set(key, [ei, hostEndIdx]);
+        clusterOf.set(ei, key);
+        clusterOf.set(hostEndIdx, key);
+      } else teeHost.set(ei, host);
+      void t;
+      newGaps.push({
+        segId: s.id,
+        p0: p,
+        p1: face,
+        guessedType: o.gray ? guessGapType(p, face, o.T, o.gray) : 'door',
+      });
+    });
+  }
+
   // 3. prune, recomputing joins from the survivors until stable
   const minLen = PRUNE_LENGTH_CM / o.cmPerWorkPx;
   const alive = work.map((s) => len(sub(s.b, s.a)) > 1e-6);
@@ -143,7 +211,7 @@ export function joinCorners(
     const key = clusterOf.get(ei);
     if (key !== undefined) {
       const segsInCluster = new Set(
-        (clusters.get(key) as number[]).map((m) => (ends[m] as End).seg).filter((s) => alive[s]),
+        (clusterEnds.get(key) as number[]).map((m) => (ends[m] as End).seg).filter((s) => alive[s]),
       );
       return segsInCluster.size >= 2;
     }
@@ -169,5 +237,5 @@ export function joinCorners(
     joinedEnds.set(s.id, { a: endJoined(2 * i), b: endJoined(2 * i + 1) });
   });
   const ids = new Set(segments.map((s) => s.id));
-  return { segments, gaps: gaps.filter((g) => ids.has(g.segId)), joinedEnds };
+  return { segments, gaps: [...gaps, ...newGaps].filter((g) => ids.has(g.segId)), joinedEnds };
 }

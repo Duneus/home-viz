@@ -1,4 +1,6 @@
-import type { Mask } from '../types';
+import { components } from '../morph/components';
+import type { FloatField, Mask } from '../types';
+import { thicknessFromDt } from './thickness';
 
 /** Padded working copy: one background pixel on every side so neighbour access never branches on the border. */
 export interface Padded {
@@ -121,7 +123,41 @@ export function skeletonize(m: Mask): Mask {
   }
 
   removeStaircaseCorners(pd);
-  return unpad(pd);
+  const skel = unpad(pd);
+  keepEveryComponent(m, skel);
+  return skel;
+}
+
+/**
+ * Zhang-Suen can erase a small blob completely (even-sized squares, slightly irregular blobs). A component must keep
+ * at least one skeleton pixel, so the pixel closest to the centroid of each vanished component is restored.
+ */
+function keepEveryComponent(m: Mask, skel: Mask): void {
+  const { labels, count, bbox } = components(m);
+  if (count === 0) return;
+  const has = new Uint8Array(count);
+  for (let i = 0; i < skel.data.length; i++) {
+    if (skel.data[i] === 1) has[labels[i] as number] = 1;
+  }
+  for (let k = 0; k < count; k++) {
+    if (has[k]) continue;
+    const b = bbox[k] as { x: number; y: number; width: number; height: number };
+    const cx = b.x + (b.width - 1) / 2;
+    const cy = b.y + (b.height - 1) / 2;
+    let best = -1;
+    let bestD = Number.POSITIVE_INFINITY;
+    for (let y = b.y; y < b.y + b.height; y++) {
+      for (let x = b.x; x < b.x + b.width; x++) {
+        const i = y * m.width + x;
+        const d = (x - cx) ** 2 + (y - cy) ** 2;
+        if (labels[i] === k && d < bestD) {
+          bestD = d;
+          best = i;
+        }
+      }
+    }
+    if (best >= 0) skel.data[best] = 1;
+  }
 }
 
 /** A pixel with exactly two set neighbours that touch each other is redundant for 8-connectivity. */
@@ -157,18 +193,22 @@ function removeStaircaseCorners(pd: Padded): void {
 }
 
 /**
- * Removes branches shorter than `minLengthPx` that end in a junction (end -> junction paths). Isolated skeleton
- * components are never removed here. Runs until stable (max 4 passes) because removing a spur can expose another.
+ * Removes branches that end in a junction (end -> junction paths) and are shorter than `minLengthPx`. With `dt`
+ * (the distance transform of the mask the skeleton came from) the limit of a branch is also capped at 1.5 x its own
+ * thickness (median of 2 x DT along it): the spur of a convex corner of a band W wide is about 0.65 W long and runs
+ * through DT values below W / 2, while a real stub wall of a thin partition meeting a thick one is long compared
+ * with its own thickness, whatever the thickest wall of the plan is. Isolated skeleton components are never removed
+ * here. Runs until stable (max 4 passes) because removing a spur can expose another.
  */
-export function pruneSpurs(skel: Mask, minLengthPx: number): Mask {
+export function pruneSpurs(skel: Mask, minLengthPx: number, dt?: FloatField): Mask {
   const pd = pad(skel);
   if (minLengthPx > 1) {
-    for (let pass = 0; pass < 4; pass++) if (!pruneOnce(pd, minLengthPx)) break;
+    for (let pass = 0; pass < 4; pass++) if (!pruneOnce(pd, minLengthPx, dt)) break;
   }
   return unpad(pd);
 }
 
-function pruneOnce(pd: Padded, minLen: number): boolean {
+function pruneOnce(pd: Padded, minLen: number, dt?: FloatField): boolean {
   const { p, nb } = pd;
   const mark = new Uint8Array(p.length);
   let removedAny = false;
@@ -205,11 +245,23 @@ function pruneOnce(pd: Padded, minLen: number): boolean {
       path.push(next);
       cur = next;
     }
-    if (reachedJunction && path.length < minLen) {
+    if (reachedJunction && path.length < Math.min(minLen, dt ? 1.5 * localThickness(pd, path, dt) : minLen)) {
       for (const q of path) p[q] = 0;
       removedAny = true;
     }
     for (const q of path) mark[q] = 0;
   }
   return removedAny;
+}
+
+/** Thickness (px) of a skeleton path: the median of 2 x DT along it. */
+function localThickness(pd: Padded, path: number[], dt: FloatField): number {
+  const v = path
+    .map((i) => {
+      const x = (i % pd.stride) - 1;
+      const y = Math.floor(i / pd.stride) - 1;
+      return thicknessFromDt(dt.data[y * dt.width + x] as number);
+    })
+    .sort((a, b) => a - b);
+  return v[v.length >> 1] as number;
 }

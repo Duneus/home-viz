@@ -3,9 +3,9 @@ import type { GroundTruthFile, GroundTruthTag } from '../bench/groundTruth';
 import { drawDimensions, drawOpenings, drawRooms, drawShaded, drawTitleBlock, Pen } from './decor';
 import { drawWalls, type WallStyle } from './drawWalls';
 import { generateLayout, type LRect } from './layout';
-import { addGaussianNoise, createImage, gaussianBlur, rotateImage } from './raster';
+import { addGaussianNoise, createImage, downsampleBox, gaussianBlur, rotateImage } from './raster';
 import { mulberry32, seedFor } from './rng';
-import { openingGaps, wallSolids } from './solids';
+import { wallSolids } from './solids';
 import type { SynthOptions, SynthPlan, SynthVariant } from './types';
 
 const VARIANT_SALT: Record<SynthVariant, number> = {
@@ -73,18 +73,16 @@ export function generatePlan(o: SynthOptions): SynthPlan {
     canvas,
   });
 
-  const img = createImage(widthPx, heightPx);
-  const pen = new Pen(img, s, rng);
+  // Everything is drawn at `ss` times the resolution and box-averaged down, so edges are anti-aliased like a scan or an
+  // exported plan rather than 1-bit. The 4000 px timing plans are drawn directly (their cost is the point).
+  const ss = o.supersample ?? (o.longSidePx ? 1 : 2);
+  const sr = s / ss;
+  const hi = createImage(widthPx * ss, heightPx * ss);
+  const pen = new Pen(hi, sr, rng);
   drawShaded(pen, layout.shaded);
   drawRooms(pen, layout.rooms, layout.walls[0] ? 40 : 40);
-  const solids = wallSolids(layout.walls);
-  drawWalls(
-    img,
-    solids,
-    openingGaps(layout.walls, layout.openings),
-    s,
-    wallStyle(o.variant, s, layout.walls, rng.range(0.4, 0.6)),
-  );
+  const solids = wallSolids(layout.walls, layout.openings);
+  drawWalls(hi, solids, sr, wallStyle(o.variant, sr, ss, layout.walls, rng.range(0.4, 0.6)));
   drawOpenings(pen, layout.walls, layout.openings);
   drawDimensions(pen, layout.bounds, layout.walls);
   drawTitleBlock(pen, title);
@@ -94,6 +92,7 @@ export function generatePlan(o: SynthOptions): SynthPlan {
   let p1: Vec2 = { x: Math.round(widthPx * 0.1), y: Math.round((mt * 0.3) / s) };
   let p2: Vec2 = { x: p1.x + calLen, y: p1.y };
 
+  const img = ss > 1 ? downsampleBox(hi, ss) : hi;
   let image = img;
   let walls = layout.walls.map((w) => ({ a: w.a, b: w.b, thicknessCm: w.thicknessCm }));
   if (o.noisy) {
@@ -129,6 +128,7 @@ export function generatePlan(o: SynthOptions): SynthPlan {
 function wallStyle(
   variant: SynthVariant,
   s: number,
+  ss: number,
   walls: readonly { thicknessCm: number; kind: string }[],
   coarseFactor: number,
 ): WallStyle {
@@ -143,14 +143,16 @@ function wallStyle(
         kind: 'hatched-fine',
         dark: WALL_DARK,
         outlinePx,
-        pitchPx: Math.max(2, Math.floor((2.8 * Math.SQRT2) / s)),
+        pitchPx: Math.max(2 * ss, Math.floor((2.8 * Math.SQRT2) / s)),
+        strokePx: ss,
       };
     case 'hatched-coarse':
       return {
         kind: 'hatched-coarse',
         dark: WALL_DARK,
         outlinePx,
-        pitchPx: Math.max(3, Math.round((coarseFactor * interior * Math.SQRT2) / s)),
+        pitchPx: Math.max(3 * ss, Math.round((coarseFactor * interior * Math.SQRT2) / s)),
+        strokePx: ss,
       };
     case 'outlined':
       return { kind: 'outlined', dark: WALL_DARK, outlinePx };

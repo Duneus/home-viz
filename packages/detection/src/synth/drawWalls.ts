@@ -6,25 +6,19 @@ import type { WallSolid } from './solids';
 export type WallStyle =
   | { kind: 'filled'; dark: Rgb3 }
   | { kind: 'light-fill'; dark: Rgb3; light: Rgb3 }
-  | { kind: 'hatched-fine'; dark: Rgb3; pitchPx: number; outlinePx: number }
-  | { kind: 'hatched-coarse'; dark: Rgb3; pitchPx: number; outlinePx: number }
+  | { kind: 'hatched-fine'; dark: Rgb3; pitchPx: number; strokePx: number; outlinePx: number }
+  | { kind: 'hatched-coarse'; dark: Rgb3; pitchPx: number; strokePx: number; outlinePx: number }
   | { kind: 'outlined'; dark: Rgb3; outlinePx: number };
 
 /**
- * Rasterizes the wall solids with openings cut out, in the given style. Returns the wall-band mask (before styling)
+ * Rasterizes the wall solids (openings are already cut out of them), in the given style. Returns the wall-band mask (before styling)
  * for tests.
  *
  * - filled: solid fill; light-fill: interior partitions in a lighter tone;
- * - hatched-fine / hatched-coarse: outline plus diagonal hatch of the given pitch;
+ * - hatched-fine / hatched-coarse: outline plus diagonal hatch of the given pitch (strokes `strokePx` wide along x);
  * - outlined: double line only (the outline of the band).
  */
-export function drawWalls(
-  img: RgbaImage,
-  solids: readonly WallSolid[],
-  gaps: readonly Vec2[][],
-  s: number,
-  style: WallStyle,
-): Mask {
+export function drawWalls(img: RgbaImage, solids: readonly WallSolid[], s: number, style: WallStyle): Mask {
   const { width: w, height: h } = img;
   const all = createMask(w, h);
   const dark = createMask(w, h);
@@ -32,10 +26,6 @@ export function drawWalls(
   for (const sol of solids) {
     fillPolygonMask(all, px(sol.poly), 1);
     if (!sol.light || style.kind !== 'light-fill') fillPolygonMask(dark, px(sol.poly), 1);
-  }
-  for (const g of gaps) {
-    fillPolygonMask(all, px(g), 0);
-    fillPolygonMask(dark, px(g), 0);
   }
 
   const put = (i: number, c: Rgb3): void => {
@@ -55,7 +45,7 @@ export function drawWalls(
       const i = y * w + x;
       if (!all.data[i]) continue;
       const edge = !inner.data[i];
-      const onHatch = hatch && (((x - y) % style.pitchPx) + style.pitchPx) % style.pitchPx === 0;
+      const onHatch = hatch && (((x - y) % style.pitchPx) + style.pitchPx) % style.pitchPx < style.strokePx;
       if (edge || onHatch) put(i, style.dark);
     }
   }
