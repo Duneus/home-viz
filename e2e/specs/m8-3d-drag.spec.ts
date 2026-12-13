@@ -141,6 +141,8 @@ test('drag an item in 3D: it follows in 2D, snaps to the wall, undo puts it back
     await page.keyboard.press('ControlOrMeta+z');
     const wardrobe = await only(page, 'Wardrobe');
     expect([wardrobe.xCm, wardrobe.yCm]).toEqual([150, 100]);
+    // the wardrobe is still selected, and a selected item shows its wall distances: look at the plain plan again
+    await page.keyboard.press('Escape');
     expect(await planRegion(page, { x: 30, y: 100 })).toBe(startRegion);
     expect(consoleErrors).toEqual([]);
   });
