@@ -83,8 +83,16 @@ on 127.0.0.1, so nothing is reachable from other machines.
 9. **Compare layouts.** In the layout menu choose **Duplicate layout**, rearrange the copy, then **Compare layouts**:
    both plans side by side with what was added, removed or moved highlighted.
 10. **Export.** The **Export** menu gives a picture of the 2D plan (scale bar and numbered legend), a picture of the 3D
-    view, and the **item list as CSV** (sizes, positions, warnings). Everything saves by itself; the header shows
-    "Saved".
+    view, the **item list as CSV** (sizes, positions, warnings) and the **3D model (.obj)**. Everything saves by itself;
+    the header shows "Saved".
+
+    The 3D model needs the 3D view open (Split or 3D). It downloads ONE `.zip` with the apartment and the furniture of the
+    current layout as `<name>.obj`, `<name>.mtl` and the textures (the plan picture on the floor, textures of your own
+    3D models). The walls have their door, window and passage openings cut out; every item is an object of its own
+    (`Sofa_3`: its name and its number in the legend and the CSV), next to `Walls` and `Floor`. Units are metres, Y up.
+    To open it in **Blender**: unzip the file, then *File > Import > Wavefront (.obj)* and pick the `.obj` (the defaults,
+    forward -Z and up Y, are right); the `.mtl` and the pictures are found next to it. SketchUp, MeshLab and most
+    other 3D programs read the same files. Warning tints, selection outlines, labels and the grid are not part of it.
 
 Press **?** at any time for the list of keyboard shortcuts. **1 / 2 / 3** switch between 2D, split and 3D.
 

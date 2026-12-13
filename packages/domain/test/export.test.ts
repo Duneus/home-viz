@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   computeWallGeometry,
   exportFileName,
+  foldDiacritics,
   itemsCsv,
   legendNumbering,
   type Placement,
@@ -213,6 +214,13 @@ describe('slugify / exportFileName (R-66)', () => {
       'my-flat-option-b-items-20261231.csv',
     );
     expect(exportFileName('???', '', 'items', d)).toBe('project-layout-items-20260105.csv');
+    expect(exportFileName('My Flat', 'Option B', 'obj', d)).toBe('my-flat-option-b-obj-20260105.zip');
+  });
+
+  it('folds diacritics and keeps the case', () => {
+    expect(foldDiacritics('Łódź Żółć Café')).toBe('Lodz Zolc Cafe');
+    expect(foldDiacritics('Øl ß æ')).toBe('Ol ss ae');
+    expect(foldDiacritics('日本')).toBe('日本');
   });
 
   it('property: always a safe file name', () => {
