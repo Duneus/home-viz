@@ -29,7 +29,10 @@ export interface ToastItem {
 }
 
 export const DEFAULT_TOAST_MS = 6000;
-const MAX_VISIBLE = 4;
+/** Plain information (no action to reach for) goes away sooner than this, so it never lingers over the work. */
+const INFO_TOAST_MAX_MS = 5000;
+/** Toasts stay few: a new one pushes the oldest out. */
+export const MAX_VISIBLE_TOASTS = 2;
 
 let nextId = 1;
 let toasts: readonly ToastItem[] = [];
@@ -49,10 +52,26 @@ export function showToast(opts: ToastOptions): number {
     action: opts.action ?? null,
     durationMs: opts.durationMs === undefined ? DEFAULT_TOAST_MS : opts.durationMs,
   };
-  const kept = item.key === null ? toasts : toasts.filter((t) => t.key !== item.key);
-  toasts = [...kept, item].slice(-MAX_VISIBLE);
+  if (item.kind === 'info' && !item.action && item.durationMs !== null) {
+    item.durationMs = Math.min(item.durationMs, INFO_TOAST_MAX_MS);
+  }
+  // The same key, or the same words, replace the earlier toast instead of stacking beside it.
+  const kept = toasts.filter(
+    (t) => !(item.key !== null && t.key === item.key) && !(t.message === item.message && t.kind === item.kind),
+  );
+  toasts = evictOldest([...kept, item]);
   emit();
   return item.id;
+}
+
+/** Trims to the visible maximum, oldest first; a toast that stays until dismissed (a persistent error) goes last. */
+function evictOldest(list: readonly ToastItem[]): readonly ToastItem[] {
+  const next = [...list];
+  while (next.length > MAX_VISIBLE_TOASTS) {
+    const i = next.findIndex((t) => t.durationMs !== null);
+    next.splice(Math.max(i, 0), 1);
+  }
+  return next;
 }
 
 export function dismissToast(id: number): void {

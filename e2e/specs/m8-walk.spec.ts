@@ -3,9 +3,9 @@ import { closestPointOnSegment, walkBlockingSegments, wallGeometryCached } from 
 import { fixtureDoc } from '@hvm/domain/testing';
 import type { Page } from '@playwright/test';
 import { camera3D } from '../support/drag3d';
-import { type FurnishHvm, planPoint, seedFurnishProject } from '../support/furnish';
+import { planPoint, seedFurnishProject } from '../support/furnish';
 import { expect, test } from '../support/test';
-import { settled, stat } from '../support/view3d';
+import { appReady, settled, stat } from '../support/view3d';
 
 // WP-50 (M8): walk mode, smoke level. Enter with P, move, bump into walls, leave with Esc.
 test.describe.configure({ retries: 1 });
@@ -49,9 +49,7 @@ test('walk mode: enter with P, walk, stay out of the walls, leave with Esc', asy
   const id = await seedFurnishProject(request, `Walk ${Date.now().toString(36)}`);
   await page.goto(`/p/${id}`);
   await expect(page.getByTestId('plan-canvas')).toBeVisible();
-  await expect
-    .poll(() => page.evaluate(() => Boolean((window as unknown as { __hvm: FurnishHvm }).__hvm.getDoc)))
-    .toBe(true);
+  await appReady(page);
   await expect.poll(() => planPoint(page, { x: 0, y: 0 }).then(Boolean)).toBe(true);
   await settled(page);
   const cameraBefore = await camera3D(page);

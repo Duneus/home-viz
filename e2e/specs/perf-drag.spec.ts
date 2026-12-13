@@ -8,7 +8,7 @@ import { type FurnishHvm, planPoint } from '../support/furnish';
 import { makePlanPng } from '../support/plan';
 import { seedProject } from '../support/structure';
 import { expect, test } from '../support/test';
-import { settled, stat } from '../support/view3d';
+import { appReady, settled, stat } from '../support/view3d';
 
 // WP-50, WP-60, N-01: split view, 200 placements (20 of them distinct, real multi-mesh GLB models), 150 walls, shadows
 // on, 1440p. A scripted 5 s drag (in 2D, in 3D) and a 5 s orbit must give p95 frame time <= 20 ms. Needs a real GPU:
@@ -166,9 +166,7 @@ test('@perf N-01: p95 frame time while dragging in 2D, dragging in 3D and orbiti
   const id = await seedN01(request);
   await page.goto(`/p/${id}`);
   await expect(page.getByTestId('plan-canvas')).toBeVisible();
-  await expect
-    .poll(() => page.evaluate(() => Boolean((window as unknown as { __hvm: FurnishHvm }).__hvm.getDoc)))
-    .toBe(true);
+  await appReady(page);
   await expect.poll(() => planPoint(page, { x: 0, y: 0 }).then(Boolean)).toBe(true);
   await page.getByTitle('Top view').click();
   await settled(page, 800);

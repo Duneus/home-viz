@@ -24,6 +24,8 @@ export interface PlanRenderInput {
   modelNames: ReadonlyMap<Id, string>;
   /** Model assets whose file could not be loaded (known once the 3D view has tried); their placements are hatched. */
   missingModels?: ReadonlySet<Id>;
+  /** The Measure tool is active: the selected item's clearance labels step aside for its reading. */
+  measuring?: boolean;
   /** Export only. */
   decor: { labels: boolean; legend: boolean; title: string | null; scaleBar: boolean } | null;
   /** Compare only. */

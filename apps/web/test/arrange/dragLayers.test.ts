@@ -71,6 +71,14 @@ describe('dragLabels (R-51)', () => {
     expect(paint(store, dragLabelsLayer).texts).toEqual([]);
   });
 
+  it('hides the labels of the selected item while the Measure tool is active', () => {
+    const store = makeStore();
+    store.getState().setSelection({ kind: 'items', placementIds: ['p1'] });
+    expect(paint(store, dragLabelsLayer).texts.length).toBeGreaterThan(0);
+    store.getState().setTool('measure');
+    expect(paint(store, dragLabelsLayer).texts).toEqual([]);
+  });
+
   it('labels the size and every distance in whole centimetres while an item is dragged', () => {
     const store = makeStore();
     store.getState().setSelection({ kind: 'items', placementIds: ['p1'] });

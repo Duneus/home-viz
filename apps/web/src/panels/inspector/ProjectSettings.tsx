@@ -80,7 +80,7 @@ export function ProjectSettings() {
           value={settings.dominantAngleDeg}
           min={0}
           max={89.99}
-          decimals={1}
+          decimals={0}
           unit="deg"
           testId="dominant-angle"
           title="Walls snap to this angle plus multiples of 45 degrees"

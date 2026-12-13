@@ -26,7 +26,12 @@ function SceneBridge({ onContextLost }: { onContextLost: () => void }) {
 
   // Counts rendered frames (`data-frames`): E2E waits for it to settle before taking a screenshot.
   const frames = useRef(0);
-  useFrame(() => publishStat('frames', ++frames.current));
+  useEffect(() => publishStat('ready', false), []);
+  useFrame(() => {
+    publishStat('frames', ++frames.current);
+    // `data-ready`: the first frame has been drawn (the callback runs before the render, so wait for the next tick).
+    if (frames.current === 1) requestAnimationFrame(() => publishStat('ready', true));
+  });
 
   useEffect(() => {
     const canvas = gl.domElement;

@@ -141,11 +141,26 @@ export function applyCalibration(store: AppStoreApi, cal: Calibration): boolean 
     return true;
   }
   const lines = [`${changeSentence(report.k)}.`, ...consequencesOf(report, 'did')];
+  const version = after.docVersion;
   after.pushToast({
     kind: report.k !== 1 && consequencesOf(report, 'did').length > 0 ? 'warning' : 'info',
     text: `Scale changed (${scaleText(cal)}). ${lines.join(' ')}`,
     ttlMs: 12_000,
-    action: { label: 'Undo', run: () => store.getState().undo() },
+    action: {
+      label: 'Undo',
+      run: () => {
+        const now = store.getState();
+        if (now.docVersion === version) {
+          now.undo();
+          return;
+        }
+        // Undo would revert the latest edit, not the scale change: say so instead of undoing the wrong thing.
+        now.pushToast({
+          kind: 'info',
+          text: 'You have edited the plan since the scale changed, so this Undo is off. Press Ctrl/Cmd+Z to step back through your edits.',
+        });
+      },
+    },
   });
   return true;
 }

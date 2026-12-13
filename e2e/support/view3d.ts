@@ -8,8 +8,27 @@ export async function stat(page: Page, name: string): Promise<string | null> {
   return view3d(page).getAttribute(`data-${name}`);
 }
 
+/** The first 3D frame is compiled in software GL and can block the main thread for seconds: be generous. */
+const READY_TIMEOUT = 45_000;
+
+/** Waits until the first frame has been rendered (`data-ready`, set by the scene after its first render). */
+export async function ready3d(page: Page): Promise<void> {
+  await expect(view3d(page)).toHaveAttribute('data-ready', 'true', { timeout: READY_TIMEOUT });
+}
+
+/** Waits until the page has booted: the `__hvm` hooks are installed and the 3D view has rendered once. */
+export async function appReady(page: Page): Promise<void> {
+  await expect
+    .poll(() => page.evaluate(() => Boolean((window as unknown as { __hvm?: { getDoc?: unknown } }).__hvm?.getDoc)), {
+      timeout: READY_TIMEOUT,
+    })
+    .toBe(true);
+  await ready3d(page);
+}
+
 /** Waits until the first frames are rendered and no new frame arrives for `quietMs` (the demand loop is idle). */
 export async function settled(page: Page, quietMs = 400): Promise<void> {
+  await ready3d(page);
   await expect(view3d(page)).toHaveAttribute('data-frames', /^[1-9]/, { timeout: 20_000 });
   let last = '';
   let since = Date.now();
@@ -23,7 +42,7 @@ export async function settled(page: Page, quietMs = 400): Promise<void> {
         }
         return Date.now() - since >= quietMs;
       },
-      { timeout: 20_000 },
+      { timeout: READY_TIMEOUT },
     )
     .toBe(true);
 }

@@ -1,5 +1,6 @@
 import { reportActionError } from '../../store/errors';
 import type { AppStoreApi } from '../../store/store';
+import { closeTopModal, isModalOpen } from '../../ui/dialogRegistry';
 import { ACTIONS } from '../actions/registry';
 import type { ActionId } from '../actions/types';
 import { actionAvailability, availabilityInput } from '../availability';
@@ -77,7 +78,7 @@ function ignoredDuringGesture(action: ActionId, gestureKind: string): boolean {
 
 /**
  * One `keydown` listener (plus `keyup`/`blur` for the held modifiers) on `target`. Order (A§7.5): ignore text
- * fields (Esc blurs); the open shortcut overlay; the capture stack; the active tool's `onKeyDown`; the shortcut
+ * fields (Esc blurs); the open shortcut overlay; open modal dialogs; the capture stack; the active tool's `onKeyDown`; the shortcut
  * table, gated by availability. Returns the function that removes the listeners.
  */
 export function installKeyboard(
@@ -118,6 +119,14 @@ export function installKeyboard(
     if (shortcutOverlayStore.getState().open && e.key !== '?') {
       if (e.key === 'Escape') shortcutOverlayStore.getState().setOpen(false);
       e.preventDefault();
+      return;
+    }
+    if (isModalOpen()) {
+      // A modal dialog owns the keyboard: nothing acts on the page behind it; Esc closes the topmost one.
+      if (e.key === 'Escape') {
+        closeTopModal();
+        e.preventDefault();
+      }
       return;
     }
     if (runCaptures(e)) {

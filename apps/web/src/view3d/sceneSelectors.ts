@@ -26,15 +26,21 @@ const boundsOf = memoLast(sceneBounds);
 export const selectSceneBounds = (s: AppState): Bounds3 =>
   boundsOf(selectGeometry(s), selectRenderDoc(s).walls, selectActivePlacements(s));
 
+const NO_PLACEMENTS: readonly Placement[] = [];
+const framingOf = memoLast(sceneBounds);
+
 /**
- * What the camera presets frame: the scene, or while it is still empty the plan picture on the floor (otherwise a
- * freshly calibrated project would look at an arbitrary 6 x 4 m box at the origin).
+ * What the camera presets frame: the apartment. That is the walls' bounds; with no walls, the items; with neither, the
+ * plan picture on the floor (otherwise a freshly calibrated project would look at an arbitrary 6 x 4 m box at the
+ * origin). The plan sheet itself (title block, margins) is never part of it once there is content.
  */
 export const selectFramingBounds = (s: AppState): Bounds3 => {
-  const bounds = selectSceneBounds(s);
+  const geometry = selectGeometry(s);
+  if (Object.keys(geometry.solids).length > 0) return framingOf(geometry, selectRenderDoc(s).walls, NO_PLACEMENTS);
+  const placements = selectActivePlacements(s);
+  if (placements.length > 0) return framingOf(geometry, selectRenderDoc(s).walls, placements);
   const scale = selectCmPerPx(s);
-  if (!s.plan || scale === null) return bounds;
-  if (Object.keys(selectGeometry(s).solids).length > 0 || selectActivePlacements(s).length > 0) return bounds;
+  if (!s.plan || scale === null) return selectSceneBounds(s);
   return { min: [0, 0, 0], max: [(s.plan.widthPx * scale) / 100, 0.5, (s.plan.heightPx * scale) / 100] };
 };
 

@@ -2,6 +2,9 @@ import type { DetectionResult } from '@hvm/detection';
 import { type AcceptInput, type Id, OPENING_DEFAULTS, type Opening } from '@hvm/domain';
 
 /** Length-weighted median: the thickness below which half of the total wall LENGTH lies. */
+/** The drawing angle in whole degrees, modulo 90: an axis-aligned plan measured as 89.9 degrees is 0, not "89.9". */
+export const wholeDegrees = (deg: number): number => Math.round(deg) % 90;
+
 export function lengthWeightedMedian(items: readonly { value: number; weight: number }[]): number | null {
   const sorted = items.filter((i) => i.weight > 0 && Number.isFinite(i.value)).sort((p, q) => p.value - q.value);
   const total = sorted.reduce((sum, i) => sum + i.weight, 0);
@@ -58,6 +61,6 @@ export function toAcceptInput(
     walls,
     openings,
     medianThicknessCm: median ?? proposal.stats.typicalThicknessCm,
-    dominantAngleDeg: proposal.stats.dominantAngleDeg,
+    dominantAngleDeg: wholeDegrees(proposal.stats.dominantAngleDeg),
   };
 }

@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useId, useLayoutEffect, useRef } from 'react';
 import { Button } from './Button';
 import styles from './Dialog.module.css';
+import { registerModal } from './dialogRegistry';
 import { X } from './icons';
 import { raiseToasts } from './toastStore';
 
@@ -94,7 +95,16 @@ function OpenDialog({
       if (dismissibleRef.current) onCloseRef.current();
     };
     el.addEventListener('cancel', onCancel);
-    return () => el.removeEventListener('cancel', onCancel);
+    // Esc is routed through the registry too (the global keymap closes the topmost dialog even when focus is on <body>).
+    const unregister = registerModal({
+      requestClose: () => {
+        if (dismissibleRef.current) onCloseRef.current();
+      },
+    });
+    return () => {
+      unregister();
+      el.removeEventListener('cancel', onCancel);
+    };
   }, []);
 
   return (

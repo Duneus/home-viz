@@ -12,6 +12,7 @@ import { SHORTCUTS } from '../src/editor/keyboard/shortcuts';
 import { TOOLS } from '../src/editor/tools/registry';
 import { globalStore } from '../src/store/globalStore';
 import type { AppStoreApi } from '../src/store/store';
+import { Dialog } from '../src/ui/Dialog';
 import { makeStore, setCalibration, setPose } from './support/stubOps';
 
 type Hooks = { cancel?: () => boolean; onKeyDown?: (e: KeyboardEvent) => boolean };
@@ -142,6 +143,78 @@ describe('keyboard dispatcher', () => {
     press('Escape', {}, input);
     expect(document.activeElement).not.toBe(input);
     input.remove();
+  });
+
+  describe('with a modal dialog open', () => {
+    const openDialog = (onClose: () => void, dismissible = true) =>
+      render(
+        <Dialog open onClose={onClose} title="Custom box" dismissible={dismissible}>
+          <button type="button">A swatch</button>
+        </Dialog>,
+      );
+
+    it('ignores Delete, Undo, R, view and help keys, leaving the document and selection alone', () => {
+      store.getState().setStep('furnish');
+      store.getState().setSelection({ kind: 'items', placementIds: ['p1'] });
+      store.getState().execute('move', setPose('p1', 5, 5));
+      const viewMode = store.getState().view.viewMode;
+      const dialog = openDialog(() => {});
+      const swatch = screen.getByText('A swatch');
+      swatch.focus();
+      press('Delete', {}, swatch);
+      press('Backspace', {}, swatch);
+      press('z', { ctrlKey: true }, swatch);
+      press('r', {}, swatch);
+      press('3', {}, swatch);
+      press('?', { shiftKey: true }, swatch);
+      expect(store.getState().doc.placements.p1?.xCm).toBe(5);
+      expect(store.getState().selection).toEqual({ kind: 'items', placementIds: ['p1'] });
+      expect(store.getState().view.viewMode).toBe(viewMode);
+      expect(shortcutOverlayStore.getState().open).toBe(false);
+      dialog.unmount();
+      press('Delete');
+      expect(store.getState().doc.placements.p1).toBeUndefined();
+    });
+
+    it('Esc closes the topmost dialog from a button or the body, and does not clear the selection', () => {
+      store.getState().setSelection({ kind: 'items', placementIds: ['p1'] });
+      const onClose = vi.fn();
+      const { unmount } = openDialog(onClose);
+      const swatch = screen.getByText('A swatch');
+      const e = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+      act(() => {
+        swatch.dispatchEvent(e);
+      });
+      expect(onClose).toHaveBeenCalledTimes(1);
+      expect(e.defaultPrevented).toBe(true); // the native cancel must not fire a second close
+      press('Escape'); // focus on the body
+      expect(onClose).toHaveBeenCalledTimes(2);
+      expect(store.getState().selection).toEqual({ kind: 'items', placementIds: ['p1'] });
+      unmount();
+      press('Escape');
+      expect(store.getState().selection.kind).toBe('none');
+    });
+
+    it('closes only the topmost of two stacked dialogs, and not at all when it is not dismissible', () => {
+      const outer = vi.fn();
+      const inner = vi.fn();
+      const a = openDialog(outer);
+      const b = render(
+        <Dialog open onClose={inner} title="Inner">
+          <p>x</p>
+        </Dialog>,
+      );
+      press('Escape');
+      expect([outer.mock.calls.length, inner.mock.calls.length]).toEqual([0, 1]);
+      b.unmount();
+      press('Escape');
+      expect(outer).toHaveBeenCalledTimes(1);
+      a.unmount();
+      const locked = vi.fn();
+      openDialog(locked, false);
+      press('Escape');
+      expect(locked).not.toHaveBeenCalled();
+    });
   });
 
   it('offers keys to the capture stack first; a handler returning false lets the key through', () => {

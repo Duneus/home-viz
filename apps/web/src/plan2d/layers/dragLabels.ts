@@ -20,7 +20,8 @@ export const clearanceText = (distanceCm: number): string => `${Math.round(dista
 /** The one selected, unlocked item of the shown layout when nothing is being dragged (Furnish only); else null. */
 function restingItem(input: PlanRenderInput): Placement | null {
   const { selection, doc, layoutId } = input;
-  if (input.gestureMeta || input.decor || input.step !== 'furnish' || selection.kind !== 'items') return null;
+  if (input.gestureMeta || input.decor || input.measuring || input.step !== 'furnish' || selection.kind !== 'items')
+    return null;
   if (selection.placementIds.length !== 1) return null;
   const p = doc.placements[selection.placementIds[0] as string];
   return p && p.layoutId === layoutId ? p : null;

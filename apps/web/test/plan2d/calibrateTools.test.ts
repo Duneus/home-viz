@@ -15,7 +15,12 @@ import {
   previewRecalibration,
   submitLength,
 } from '../../src/editor/tools/calibrateFlow';
-import { formatDistance, measureTool } from '../../src/editor/tools/measure';
+import {
+  formatDistance,
+  MEASURE_SNAP_MAX_CM,
+  measureSnapToleranceCm,
+  measureTool,
+} from '../../src/editor/tools/measure';
 import type { PointerInput, ToolContext } from '../../src/editor/tools/types';
 import { setCursorWorld } from '../../src/plan2d/cursorStore';
 import { selectPlanInput } from '../../src/plan2d/planInput';
@@ -274,6 +279,22 @@ describe('recalibration (R-13)', () => {
     expect(project.getState().doc.calibration).toEqual(FIRST);
   });
 
+  it('the Undo of the toast does nothing but explain once another edit has happened since', () => {
+    const project = makeProject({ calibration: FIRST, content: true });
+    applyCalibration(project, { ...FIRST, lengthCm: 550 });
+    const toast = project.getState().toasts.at(-1);
+    project.getState().execute('Edit', (d) => {
+      const w = d.walls.w1;
+      if (w) w.thicknessCm = 20;
+    });
+    toast?.action?.run();
+    const s = project.getState();
+    expect(s.doc.calibration?.lengthCm).toBe(550);
+    expect(s.doc.walls.w1?.thicknessCm).toBe(20);
+    expect(s.history.past.map((h) => h.label)).toEqual(['Recalibrate', 'Edit']);
+    expect(s.toasts.at(-1)?.text).toContain('edited the plan since');
+  });
+
   it('applies at once when nothing was traced, or when the scale does not change', () => {
     const empty = makeProject({ calibration: FIRST });
     submitLength({ store: empty, p1: { x: 0, y: 0 }, p2: { x: 600, y: 0 } }, 550);
@@ -340,6 +361,12 @@ describe('measure tool (R-52 basic, R-11 AC)', () => {
     expect(measureTool.cancel?.(ctxOf(store))).toBe(true);
     expect(store.getState().toolOverlay).toBeNull();
     expect(measureTool.cancel?.(ctxOf(store))).toBe(false);
+  });
+
+  it('the snap radius is 8 screen px, but never more than a few centimetres of plan', () => {
+    expect(measureSnapToleranceCm(0.1)).toBeCloseTo(0.8, 9); // zoomed in: 8 px
+    expect(measureSnapToleranceCm(4.2)).toBe(MEASURE_SNAP_MAX_CM); // 54 % zoom: 8 px would be 33 cm
+    expect(MEASURE_SNAP_MAX_CM).toBeLessThanOrEqual(5);
   });
 
   it('formats centimetres below a metre, centimetres and metres above', () => {

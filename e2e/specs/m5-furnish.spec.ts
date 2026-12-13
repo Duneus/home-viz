@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { type FurnishHvm, placementsOf, planPoint, seedFurnishProject, selectedIds } from '../support/furnish';
 import { expect, test } from '../support/test';
-import { settled, stat, view3d } from '../support/view3d';
+import { appReady, settled, stat, view3d } from '../support/view3d';
 
 // WP-30 (M5): furnish a room with the Items panel, the inspector and the keyboard. The project is seeded through the
 // REST API (calibrated, apartment walls, Furnish step), so no import or wall-drawing UI is involved.
@@ -18,9 +18,7 @@ async function openFurnish(page: Page, request: Parameters<typeof seedFurnishPro
   await page.goto(`/p/${id}`);
   await expect(page.getByTestId('plan-canvas')).toBeVisible();
   await expect(page.getByTestId('items-panel')).toBeVisible();
-  await expect
-    .poll(() => page.evaluate(() => Boolean((window as unknown as { __hvm: FurnishHvm }).__hvm.getDoc)))
-    .toBe(true);
+  await appReady(page);
   // The camera is fitted on the first frame; wait until a world point maps to the screen.
   await expect.poll(() => planPoint(page, { x: 0, y: 0 }).then(Boolean)).toBe(true);
   return id;
@@ -37,6 +35,7 @@ test('furnish a room: add by size, custom box, move, rotate, resize, duplicate, 
   request,
   consoleErrors,
 }) => {
+  test.setTimeout(90_000);
   // The library is global and lives as long as the server: a unique name keeps retries and reruns apart.
   const crateName = `Crate ${Date.now().toString(36)}`;
   await openFurnish(page, request, 'Furnish');
@@ -68,6 +67,21 @@ test('furnish a room: add by size, custom box, move, rotate, resize, duplicate, 
     await expect.poll(async () => (await only(page, 'Double bed')).widthCm).toBe(140);
     const bed = await only(page, 'Double bed');
     expect([bed.depthCm, bed.heightCm]).toEqual([200, 100]);
+  });
+
+  await test.step('keys do not act behind an open dialog, and Esc closes it', async () => {
+    const before = await placementsOf(page);
+    await page.getByTestId('catalog-custom-box').click();
+    const dialog = page.getByTestId('custom-box-dialog');
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('button', { name: 'Close' }).focus();
+    await page.keyboard.press('Delete');
+    await page.keyboard.press('ControlOrMeta+z');
+    await page.keyboard.press('r');
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    expect(await placementsOf(page)).toEqual(before);
+    expect(await selectedIds(page)).toHaveLength(1);
   });
 
   await test.step('add a custom box', async () => {

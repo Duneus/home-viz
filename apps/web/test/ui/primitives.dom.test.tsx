@@ -104,7 +104,7 @@ describe('Toast', () => {
     vi.useFakeTimers();
     render(<ToastRegion />);
     act(() => {
-      showToast({ message: 'Saved copy' });
+      showToast({ message: 'Saved copy', kind: 'success' });
       showToast({ message: 'Sticky', kind: 'error', durationMs: null });
     });
     expect(screen.getByText('Saved copy')).toBeTruthy();
