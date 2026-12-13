@@ -1,9 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { APIRequestContext, Page } from '@playwright/test';
-import { type FurnishHvm, placementsOf, seedFurnishProject } from '../support/furnish';
+import { placementsOf, seedFurnishProject } from '../support/furnish';
 import { expect, test } from '../support/test';
-import { settled, stat, view3d } from '../support/view3d';
+import { appReady, settled, stat, view3d } from '../support/view3d';
 
 // WP-41 (M7): import 3D models (R-35 to R-38), orient them, give them a real size and place them; every unhappy file.
 // The project is seeded through the REST API (calibrated, apartment walls, Furnish step).
@@ -17,9 +17,7 @@ async function openFurnish(page: Page, request: APIRequestContext) {
   const id = await seedFurnishProject(request, `GLB ${Date.now().toString(36)}`);
   await page.goto(`/p/${id}`);
   await expect(page.getByTestId('items-panel')).toBeVisible();
-  await expect
-    .poll(() => page.evaluate(() => Boolean((window as unknown as { __hvm: FurnishHvm }).__hvm.getDoc)))
-    .toBe(true);
+  await appReady(page);
   await page.getByTestId('items-tab-library').click();
   return id;
 }
@@ -52,6 +50,7 @@ test('import a Z-up model, fix its orientation, set its size, place it and see i
   request,
   consoleErrors,
 }) => {
+  test.setTimeout(90_000);
   // The library is global and outlives retries and reruns: a unique name keeps them apart.
   const chairName = `Test chair ${Date.now().toString(36)}`;
   await openFurnish(page, request);
@@ -160,6 +159,7 @@ test('every kind of model imports: Y-up, mm-scaled, Draco, meshopt, multi-mesh, 
   page,
   request,
 }) => {
+  test.setTimeout(90_000); // seven imports, each with a 3D preview that compiles shaders in software GL
   await openFurnish(page, request);
 
   // Compressed models are quantised: their sizes agree to within half a centimetre, not exactly.

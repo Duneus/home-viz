@@ -18,7 +18,7 @@ const ptr = (x: number, y: number, o: Partial<PointerInput> = {}): PointerInput 
   shift: false,
   alt: false,
   mod: false,
-  cmPerScreenPx: 1, // snap radius 8 cm
+  cmPerScreenPx: 1, // snap radius: 8 px = 8 cm, capped at 5 cm
   view: '2d',
   ...o,
 });
@@ -43,10 +43,10 @@ const click = (x: number, y: number, o: Partial<PointerInput> = {}) => {
 };
 
 describe('measure snapping (R-52, M6)', () => {
-  it('snaps the clicks to an item corner and a wall corner within 8 screen px', () => {
+  it('snaps the clicks to an item corner and a wall corner within the tolerance', () => {
     click(63, 73); // near the item corner (60, 70)
     expect(overlay(store)).toMatchObject({ a: { x: 60, y: 70 } });
-    click(290, 10); // near the inner wall corner (294, 6)
+    click(292, 8); // near the inner wall corner (294, 6)
     expect(overlay(store)).toMatchObject({ b: { x: 294, y: 6 }, snapped: true });
     const o = overlay(store);
     expect(o?.a && o.b && Math.hypot(o.b.x - o.a.x, o.b.y - o.a.y)).toBeCloseTo(Math.hypot(234, 64), 6);
@@ -59,12 +59,15 @@ describe('measure snapping (R-52, M6)', () => {
     expect(overlay(store)?.b).toEqual({ x: 100, y: 130 });
   });
 
-  it('does not snap beyond the tolerance, which grows with the zoom out', () => {
+  it('does not snap beyond the tolerance, which grows with the zoom out up to a few centimetres', () => {
     click(200, 20);
     expect(overlay(store)?.a).toEqual({ x: 200, y: 20 });
     measureTool.cancel?.(ctxOf(store));
-    click(200, 20, { cmPerScreenPx: 2 }); // 16 cm now
+    click(200, 9, { cmPerScreenPx: 1 }); // 8 px = 8 cm, capped at 5: 3 cm away snaps
     expect(overlay(store)?.a).toEqual({ x: 200, y: 6 });
+    measureTool.cancel?.(ctxOf(store));
+    click(200, 20, { cmPerScreenPx: 4.2 }); // 54 % zoom: 8 px would be 33 cm, still 5
+    expect(overlay(store)?.a).toEqual({ x: 200, y: 20 });
   });
 
   it('Alt, and the Snap switch, turn it off', () => {

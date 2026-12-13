@@ -10,7 +10,7 @@ import {
   presetCamera,
   sceneBounds,
 } from '../src/view3d/cameraPresets';
-import { exportSize } from '../src/view3d/export3d';
+import { exportBaseSize, exportSize } from '../src/view3d/export3d';
 import {
   composeItemBox,
   countModelBoxes,
@@ -262,6 +262,17 @@ describe('camera presets (R-55)', () => {
     const empty = sceneBounds(computeWallGeometry({}, {}), {}, []);
     expect(boundsRadius(empty)).toBeGreaterThan(1);
     expect(boundsRadius(bounds)).toBeGreaterThan(boundsRadius(empty));
+  });
+});
+
+describe('exportBaseSize (R-64)', () => {
+  it('keeps a landscape pane as it is', () => {
+    expect(exportBaseSize(800, 600)).toEqual({ width: 800, height: 600 });
+  });
+
+  it('turns a portrait or square pane into a 3:2 landscape picture on the pane long side', () => {
+    expect(exportBaseSize(405, 818)).toEqual({ width: 818, height: 818 / 1.5 });
+    expect(exportBaseSize(500, 500)).toEqual({ width: 500, height: 500 / 1.5 });
   });
 });
 

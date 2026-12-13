@@ -1,9 +1,9 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { Page } from '@playwright/test';
-import { type FurnishHvm, placementsOf, planPoint, seedFurnishProject, selectedIds } from '../support/furnish';
+import { placementsOf, planPoint, seedFurnishProject, selectedIds } from '../support/furnish';
 import { expect, test } from '../support/test';
-import { pngSize, settled, view3d } from '../support/view3d';
+import { appReady, pngSize, settled, view3d } from '../support/view3d';
 
 // WP-40 (M6): arrange with snapping and warnings, measure, export the plan and the item list. The project is seeded
 // through the REST API (calibrated, apartment walls, Furnish step). In the apartment fixture the living room is the
@@ -80,9 +80,7 @@ test('arrange: snap flush, collide, see the warning everywhere, measure, export 
   await page.goto(`/p/${id}`);
   await expect(page.getByTestId('plan-canvas')).toBeVisible();
   await expect(page.getByTestId('items-panel')).toBeVisible();
-  await expect
-    .poll(() => page.evaluate(() => Boolean((window as unknown as { __hvm: FurnishHvm }).__hvm.getDoc)))
-    .toBe(true);
+  await appReady(page);
   await expect.poll(() => planPoint(page, { x: 0, y: 0 }).then(Boolean)).toBe(true);
   await settled(page);
 

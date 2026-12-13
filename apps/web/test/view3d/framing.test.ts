@@ -32,7 +32,7 @@ describe('selectFramingBounds', () => {
     expect(selectFramingBounds(store.getState())).toEqual({ min: [0, 0, 0], max: [20, 0.5, 16] });
   });
 
-  it('frames the walls and items as soon as there are any', () => {
+  it('frames the walls alone once there are any: an item far outside them does not widen the view', () => {
     const store = makeStore();
     store.getState().setPlan(PLAN);
     store.setState((s) => ({
@@ -42,7 +42,18 @@ describe('selectFramingBounds', () => {
         walls: { w1: wall('w1', 100, 100, 500, 100) },
       },
     }));
-    expect(selectFramingBounds(store.getState())).toEqual(selectSceneBounds(store.getState()));
+    const walls = selectFramingBounds(store.getState());
+    expect(walls.max[0]).toBeLessThan(6);
+    expect(walls.max[2]).toBeLessThan(2);
+  });
+
+  it('frames the items when there are no walls', () => {
+    const store = makeStore();
+    store.getState().setPlan(PLAN);
+    store.setState((s) => ({ doc: { ...s.doc, calibration: CALIBRATION, walls: {} } }));
+    const items = selectFramingBounds(store.getState());
+    expect(items).toEqual(selectSceneBounds(store.getState()));
+    expect(items.max[0]).toBeLessThan(3); // two small boxes near the origin, not the 20 x 16 m plan sheet
   });
 
   it('falls back to the scene bounds without a plan or a scale', () => {

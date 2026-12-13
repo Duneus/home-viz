@@ -8,8 +8,13 @@ import type { AppStoreApi } from '../../store/store';
 import { constrainAngle } from './calibrate';
 import type { PointerInput, Tool, ToolContext, ToolOverlayOf } from './types';
 
-/** R-52 (M6): the measured points snap to wall corners and faces and to item corners and edges within this many px. */
+/** R-52 (M6): the measured points snap to wall corners and faces and to item corners and edges within this many px... */
 export const MEASURE_SNAP_PX = 8;
+/** ...but never from farther than this: zoomed out, 8 px are metres of plan and a reading must stay true to what was clicked. */
+export const MEASURE_SNAP_MAX_CM = 5;
+
+export const measureSnapToleranceCm = (cmPerScreenPx: number): number =>
+  Math.min(MEASURE_SNAP_MAX_CM, MEASURE_SNAP_PX * cmPerScreenPx);
 
 /** A drag longer than this (CSS px) ends the measurement on release, like a second click would. */
 const DRAG_END_PX = 8;
@@ -61,7 +66,7 @@ export function measurePoint(
     i.world,
     selectGeometry(s),
     selectActivePlacements(s),
-    MEASURE_SNAP_PX * i.cmPerScreenPx,
+    measureSnapToleranceCm(i.cmPerScreenPx),
   );
   return { point: hit.point, snapped: hit.target !== null };
 }

@@ -1,9 +1,9 @@
 import path from 'node:path';
 import type { Page } from '@playwright/test';
 import { camera3D, floorPoint, livePose, moveItemTo } from '../support/drag3d';
-import { type FurnishHvm, placementsOf, planPoint, seedFurnishProject, selectedIds } from '../support/furnish';
+import { placementsOf, planPoint, seedFurnishProject, selectedIds } from '../support/furnish';
 import { expect, test } from '../support/test';
-import { settled } from '../support/view3d';
+import { appReady, settled } from '../support/view3d';
 
 // WP-50 (M8): pick and drag items on the floor of the 3D view. The apartment fixture's living room is the cell
 // x 10..295, y 10..245 (cm); its left wall has its inner face at x = 10 and no openings.
@@ -68,9 +68,7 @@ async function open(page: Page, request: Parameters<typeof seedFurnishProject>[0
   await page.goto(`/p/${id}`);
   await expect(page.getByTestId('plan-canvas')).toBeVisible();
   await expect(page.getByTestId('items-panel')).toBeVisible();
-  await expect
-    .poll(() => page.evaluate(() => Boolean((window as unknown as { __hvm: FurnishHvm }).__hvm.getDoc)))
-    .toBe(true);
+  await appReady(page);
   await expect.poll(() => planPoint(page, { x: 0, y: 0 }).then(Boolean)).toBe(true);
   await settled(page);
   // The isometric view hides most of the floor behind the near walls (and picking never goes through a wall); the

@@ -10,7 +10,7 @@ import {
   type Quat,
   rotateOrientation,
 } from '@hvm/domain';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from 'zustand';
 import { isApiError } from '../../api/client';
 import { specOf } from '../../editor/actions/itemSpecs';
@@ -104,6 +104,12 @@ function Picker({
     }
   };
   const reading = phase.kind === 'reading';
+  const errorRef = useRef<HTMLParagraphElement>(null);
+  const failed = phase.kind === 'pick' && phase.error !== null;
+  // The disabled file input dropped focus to <body> while reading; bring it back into the dialog on failure.
+  useEffect(() => {
+    if (failed) errorRef.current?.focus();
+  }, [failed]);
   return (
     <>
       <div className={styles.pick}>
@@ -124,7 +130,7 @@ function Picker({
         />
       </div>
       {phase.kind === 'pick' && phase.error && (
-        <p className={styles.error} role="alert" data-testid="glb-error">
+        <p ref={errorRef} tabIndex={-1} className={styles.error} role="alert" data-testid="glb-error">
           {phase.error} Nothing was saved.
         </p>
       )}

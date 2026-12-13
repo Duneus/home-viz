@@ -23,6 +23,7 @@
   color: var(--c-danger);
   background: color-mix(in srgb, var(--c-danger) 8%, var(--c-surface));
   overflow-wrap: anywhere;
+  outline: none;
 }
 
 .warning {

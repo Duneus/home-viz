@@ -102,6 +102,7 @@ export function selectPlanInput(s: AppState, layoutId?: Id | null): PlanRenderIn
     warnings: warningsOf(s, shownLayout),
     overlay: s.toolOverlay,
     gestureMeta: s.gesture?.meta ?? null,
+    measuring: s.tool === 'measure',
     proposal: s.proposal,
     showMask: s.detectionUi.showMask,
     raster: s.raster,

@@ -1,13 +1,20 @@
 import { acceptDetection, createDefaultDoc } from '@hvm/domain';
 import { describe, expect, it } from 'vitest';
 import { countProposal, lowConfidenceWalls, proposalGeometry, refilterAgainst } from '../../src/detection/proposal';
-import { lengthWeightedMedian, toAcceptInput } from '../../src/detection/toAcceptInput';
+import { lengthWeightedMedian, toAcceptInput, wholeDegrees } from '../../src/detection/toAcceptInput';
 import { openingOf, roomResult, wallOf } from './support';
 
 let n = 0;
 const ids = () => ({ runId: 'run-9', newId: () => `id-${++n}` });
 
 describe('toAcceptInput', () => {
+  it('stores the drawing angle in whole degrees, an almost axis-aligned plan as 0', () => {
+    expect(wholeDegrees(89.9)).toBe(0);
+    expect(wholeDegrees(0.2)).toBe(0);
+    expect(wholeDegrees(12.4)).toBe(12);
+    expect(wholeDegrees(44.6)).toBe(45);
+  });
+
   it('uses the length-weighted median thickness, not a plain mode or mean', () => {
     expect(
       lengthWeightedMedian([
