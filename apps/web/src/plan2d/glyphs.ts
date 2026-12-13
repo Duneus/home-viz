@@ -15,10 +15,13 @@ export interface GlyphStyle {
   label?: boolean;
   /** Front tick (R-32) and lock icon. Default true; thumbnails turn them off. */
   marks?: boolean;
+  /** The model file is missing: hatched box with a "Model file missing" tag, like the 3D placeholder. */
+  missing?: boolean;
 }
 
 const OUTLINE = 'rgb(31 35 40 / 78%)';
 const PART_EDGE = 'rgb(31 35 40 / 30%)';
+const MISSING_RED = '#b4443c';
 
 /** Parts of the last few hundred distinct item shapes: the layer draws every item on every frame. */
 const partsCache = new Map<string, readonly Part[]>();
@@ -72,6 +75,26 @@ function drawLock(ctx: Ctx2D, at: Vec2): void {
   ctx.restore();
 }
 
+/** Pale ground with diagonal red stripes, in the item's local frame (cm); `px` is one screen pixel in cm. */
+function drawMissingBody(ctx: Ctx2D, hw: number, hd: number, px: number): void {
+  ctx.fillStyle = '#fbf3f1';
+  ctx.fillRect(-hw, -hd, hw * 2, hd * 2);
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(-hw, -hd, hw * 2, hd * 2);
+  ctx.clip();
+  ctx.strokeStyle = 'rgb(180 68 60 / 55%)';
+  ctx.lineWidth = 1.5 * px;
+  ctx.beginPath();
+  const step = 9 * px;
+  for (let x = -hw - hd * 2; x < hw + hd * 2; x += step) {
+    ctx.moveTo(x, -hd);
+    ctx.lineTo(x + hd * 2, hd);
+  }
+  ctx.stroke();
+  ctx.restore();
+}
+
 /**
  * The 2D glyph (A§7.6): the top-down projection of `buildParts`, so 2D and 3D cannot disagree. Parts are painted back
  * to front by their top height in the item colour times the part's shade; model items are a plain rectangle. `center` is
@@ -98,7 +121,9 @@ export function drawItemGlyph(
   ctx.lineJoin = 'round';
 
   const parts = partsOf(item);
-  if (parts.length === 0) {
+  if (style.missing) {
+    drawMissingBody(ctx, hw, hd, px);
+  } else if (parts.length === 0) {
     ctx.fillStyle = shadeColor(item.color, 1);
     ctx.fillRect(-hw, -hd, w, d);
   } else {
@@ -125,8 +150,10 @@ export function drawItemGlyph(
     ctx.fillRect(-hw, -hd, w, d);
   }
   ctx.lineWidth = (style.warned ? 2.5 : 1.25) * px;
-  ctx.strokeStyle = style.warned ? PLAN_COLORS.danger : OUTLINE;
+  ctx.strokeStyle = style.warned ? PLAN_COLORS.danger : style.missing ? MISSING_RED : OUTLINE;
+  if (style.missing) ctx.setLineDash([5 * px, 3 * px]);
   ctx.strokeRect(-hw, -hd, w, d);
+  ctx.setLineDash([]);
 
   const marks = style.marks !== false;
   if (marks) {
@@ -157,8 +184,16 @@ export function drawItemGlyph(
       ctx.strokeStyle = 'rgb(255 255 255 / 85%)';
       ctx.fillStyle = 'rgb(31 35 40)';
       if (style.dimmed) ctx.globalAlpha *= 0.45;
-      ctx.strokeText(item.name, center.x, center.y);
-      ctx.fillText(item.name, center.x, center.y);
+      const tag = style.missing && across > 100 && screenD > 36;
+      const y = tag ? center.y - 7 : center.y;
+      ctx.strokeText(item.name, center.x, y);
+      ctx.fillText(item.name, center.x, y);
+      if (tag) {
+        ctx.font = '600 10px system-ui, sans-serif';
+        ctx.fillStyle = '#8f2f28';
+        ctx.strokeText('Model file missing', center.x, center.y + 8);
+        ctx.fillText('Model file missing', center.x, center.y + 8);
+      }
     }
     ctx.restore();
   }

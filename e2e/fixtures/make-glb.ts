@@ -140,6 +140,42 @@ function multiMesh() {
   return doc;
 }
 
+/**
+ * One of the distinct multi-mesh pieces of the N-01 scenario: a cabinet body, four legs and `12 + variant % 12`
+ * drawer fronts over three materials (15 to 26 meshes), each variant a different size so no two files are equal.
+ */
+function perfModel(variant: number) {
+  const { doc, buffer, scene } = newDoc();
+  const wood = material(doc, 'wood', [0.62 - 0.01 * (variant % 7), 0.45, 0.28]);
+  const metal = material(doc, 'metal', [0.55, 0.57, 0.6]);
+  const paint = material(doc, 'paint', [0.85, 0.82 - 0.01 * (variant % 5), 0.74]);
+  const width = 1 + 0.04 * variant;
+  const root = doc.createNode(`piece-${variant}`);
+  scene.addChild(root);
+  addBox(doc, buffer, root, { center: [0, 0.5, 0], size: [width, 0.7, 0.5] }, wood);
+  for (const [sx, sz] of [
+    [-1, -1],
+    [1, -1],
+    [-1, 1],
+    [1, 1],
+  ] as const) {
+    addBox(doc, buffer, root, { center: [sx * (width / 2 - 0.04), 0.075, sz * 0.2], size: [0.05, 0.15, 0.05] }, metal);
+  }
+  const fronts = 12 + (variant % 12);
+  for (let i = 0; i < fronts; i++) {
+    const x = -width / 2 + ((i + 0.5) * width) / fronts;
+    addBox(doc, buffer, root, { center: [x, 0.5, 0.26], size: [width / fronts - 0.01, 0.6, 0.02] }, paint);
+  }
+  return doc;
+}
+
+/** Bytes of `count` distinct multi-mesh GLBs (N-01 perf scenario); the dimensions are 1 + 0.04 x variant by 0.85 by 0.54 m. */
+export async function buildPerfModels(count: number): Promise<{ glb: Uint8Array; widthM: number }[]> {
+  const out: { glb: Uint8Array; widthM: number }[] = [];
+  for (let i = 0; i < count; i++) out.push({ glb: await toGlb(perfModel(i)), widthM: 1 + 0.04 * i });
+  return out;
+}
+
 /** A flat rug: a 2 x 1.4 m plane with no thickness. */
 function flatRug() {
   const { doc, buffer, scene } = newDoc();

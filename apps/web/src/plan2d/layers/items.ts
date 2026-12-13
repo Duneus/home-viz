@@ -16,7 +16,8 @@ export const itemsLayer: Layer = {
       const warned = (input.warnings.get(p.id)?.length ?? 0) > 0;
       // Exports may leave the names out (R-63); the numbered legend is drawn by exportDecor.
       const label = input.decor ? input.decor.labels : true;
-      drawItemGlyph(ctx, p, vp.worldToScreen({ x: p.xCm, y: p.yCm }), vp.pxPerCm, { dimmed, warned, label });
+      const missing = p.kind === 'model' && (!p.modelAssetId || (input.missingModels?.has(p.modelAssetId) ?? false));
+      drawItemGlyph(ctx, p, vp.worldToScreen({ x: p.xCm, y: p.yCm }), vp.pxPerCm, { dimmed, warned, label, missing });
     }
   },
 };

@@ -51,9 +51,23 @@ beforeEach(() => globalStore.setState({ settings: { ...DEFAULT_APP_SETTINGS } })
 afterEach(() => globalStore.setState({ settings: { ...DEFAULT_APP_SETTINGS } }));
 
 describe('dragLabels (R-51)', () => {
-  it('draws nothing without a gesture', () => {
+  it('draws nothing without a selection or a gesture', () => {
+    const store = makeStore();
+    expect(paint(store, dragLabelsLayer).texts).toEqual([]);
+  });
+
+  it('a single selected item at rest shows its size and distances to the walls; a group or Plan setup shows nothing', () => {
     const store = makeStore();
     store.getState().setSelection({ kind: 'items', placementIds: ['p1'] });
+    const { texts } = paint(store, dragLabelsLayer);
+    expect(texts).toContain('80 × 60 cm');
+    expect(texts).toContain('154 cm'); // to the wall on its right (face x = 294, edge x = 140)
+
+    store.getState().setSelection({ kind: 'items', placementIds: ['p1', 'p2'] });
+    expect(paint(store, dragLabelsLayer).texts).toEqual([]);
+
+    store.getState().setSelection({ kind: 'items', placementIds: ['p1'] });
+    store.getState().setStep('setup');
     expect(paint(store, dragLabelsLayer).texts).toEqual([]);
   });
 

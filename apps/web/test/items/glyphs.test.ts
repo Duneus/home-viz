@@ -74,6 +74,21 @@ describe('drawItemGlyph', () => {
     expect(fills.filter((f) => f.startsWith('fillRect'))).toHaveLength(1);
   });
 
+  it('hatches a model whose file is missing: clipped red stripes, a dashed outline and a "Model file missing" tag', () => {
+    const modelSpec = { ...specOfType('chair'), kind: 'model' as const, catalogType: null, widthCm: 150, depthCm: 80 };
+    const missing = recorder();
+    drawItemGlyph(missing.ctx, modelSpec, { x: 0, y: 0 }, 1, { missing: true });
+    expect(missing.calls).toContain('clip');
+    expect(missing.calls.filter((c) => c === 'lineTo').length).toBeGreaterThan(5); // the stripes
+    expect(missing.calls.filter((c) => c === 'setLineDash')).toHaveLength(2); // dashed outline, then reset
+    expect(missing.calls.filter((c) => c === 'fillText')).toHaveLength(2); // the name and the tag
+
+    const plain = recorder();
+    drawItemGlyph(plain.ctx, modelSpec, { x: 0, y: 0 }, 1);
+    expect(plain.calls).not.toContain('clip');
+    expect(plain.calls.filter((c) => c === 'fillText')).toHaveLength(1);
+  });
+
   it('adds the lock icon only for locked items and fades dimmed ones', () => {
     const plain = recorder();
     drawItemGlyph(plain.ctx, specOfType('sofa'), { x: 0, y: 0 }, 1);
@@ -96,6 +111,34 @@ describe('drawItemGlyph', () => {
 });
 
 describe('items layer', () => {
+  it('hatches model placements whose asset the model cache marks missing, and those without an asset', () => {
+    const store = makeStore();
+    const model = { ...specOfType('chair'), kind: 'model' as const, catalogType: null };
+    const input = selectPlanInput(store.getState());
+    const draw = (missingModels: Set<string>, modelAssetId: string | null) => {
+      const { ctx, calls } = recorder();
+      const vp = new Viewport({ cx: 0, cy: 0, zoom: 1 }, 400, 300, 1);
+      const placement = {
+        ...model,
+        id: 'p1',
+        layoutId: input.layoutId,
+        lineageId: 'l1',
+        sortOrder: 0,
+        xCm: 100,
+        yCm: 100,
+        rotationDeg: 0,
+        locked: false,
+        modelAssetId,
+      };
+      const doc = { ...input.doc, placements: { p1: placement } };
+      itemsLayer.draw({ ctx, vp, pxPerCssPx: 1, input: { ...input, doc, missingModels } } as unknown as RenderContext);
+      return calls.includes('clip');
+    };
+    expect(draw(new Set(), 'asset-1')).toBe(false);
+    expect(draw(new Set(['asset-1']), 'asset-1')).toBe(true);
+    expect(draw(new Set(), null)).toBe(true);
+  });
+
   it('draws the items of the shown layout only, in sortIndex order', () => {
     const store = makeStore();
     const input = selectPlanInput(store.getState());

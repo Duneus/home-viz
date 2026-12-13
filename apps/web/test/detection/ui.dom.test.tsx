@@ -204,6 +204,12 @@ describe('proposal review (R-17)', () => {
 });
 
 describe('after Accept: suggestions and low-confidence walls', () => {
+  it('the bar shows whenever the project has unconfirmed suggestions, not only right after an Accept', () => {
+    mount(fixtureDoc.withSuggestedOpenings());
+    expect(store.getState().detectionUi.reviewIndex).toBeNull();
+    expect(screen.getByTestId('suggestions-bar').textContent).toContain('3 suggested openings');
+  });
+
   it('"Confirm all suggestions" confirms them in one step and the bar goes away', async () => {
     const user = mount(fixtureDoc.withSuggestedOpenings());
     act(() => store.getState().setDetectionUi({ reviewIndex: -1 }));

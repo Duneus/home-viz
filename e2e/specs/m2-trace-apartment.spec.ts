@@ -1,3 +1,4 @@
+import type { Vec2 } from '@hvm/domain';
 import {
   clickWorld,
   dragWorld,
@@ -123,6 +124,26 @@ test('trace an apartment by hand: walls, partition, door, window, passage, undo,
   await expect(view3d(page)).toHaveAttribute('data-floor', 'color');
   await page.getByTestId('floor-shows-plan').check();
   await expect(view3d(page)).toHaveAttribute('data-floor', 'plan');
+
+  // R-13: recalibrating through the status bar scale shows the change first, then scales the traced walls (one undo step).
+  const lengthOf = (walls: Record<string, { a: Vec2; b: Vec2 }>) =>
+    Object.values(walls).reduce((sum, w) => sum + Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y), 0);
+  const lengthBefore = lengthOf((await hvmDoc(page)).walls);
+  await page.getByTestId('status-scale-button').click();
+  expect((await hvmState(page)).tool).toBe('calibrate');
+  await clickWorld(page, { x: 0, y: 0 });
+  await clickWorld(page, { x: 100, y: 0 }); // the seeded reference line (100 cm) is now 110 cm
+  await expect(page.getByTestId('calibrate-dialog')).toContainText('Recalibrate');
+  await page.getByTestId('calibrate-length').fill('110');
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('recalibrate-percent')).toHaveText('Everything traced from the plan grows by 10.0 %');
+  await page.getByTestId('recalibrate-confirm').click();
+  await expect(page.getByTestId('recalibrate-dialog')).toBeHidden();
+  await expect(page.getByText('Scale changed')).toBeVisible();
+  const lengthAfter = lengthOf((await hvmDoc(page)).walls);
+  expect(lengthAfter / lengthBefore).toBeCloseTo(1.1, 4);
+  expect(await wallCount(page)).toBe(5);
+  await expect(page.getByTestId('status-scale')).toContainText('1 px = 1.1 cm');
 
   // The work was saved and survives a reload.
   await expect(page.getByTestId('save-indicator')).toContainText('Saved', { timeout: 10_000 });

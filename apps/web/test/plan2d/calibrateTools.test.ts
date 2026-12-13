@@ -1,7 +1,13 @@
 import { type Calibration, createDefaultDoc, type Id, type Vec2 } from '@hvm/domain';
 import type { PlanFileDto } from '@hvm/shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { calibratePhase, calibrateTool, constrainAngle, resetCalibrateTool } from '../../src/editor/tools/calibrate';
+import {
+  calibratePhase,
+  calibrateTool,
+  constrainAngle,
+  drawCalibrateOverlay,
+  resetCalibrateTool,
+} from '../../src/editor/tools/calibrate';
 import {
   applyCalibration,
   calibrationUi,
@@ -11,7 +17,11 @@ import {
 } from '../../src/editor/tools/calibrateFlow';
 import { formatDistance, measureTool } from '../../src/editor/tools/measure';
 import type { PointerInput, ToolContext } from '../../src/editor/tools/types';
-import { type AppStoreApi, createAppStore } from '../../src/store/store';
+import { setCursorWorld } from '../../src/plan2d/cursorStore';
+import { selectPlanInput } from '../../src/plan2d/planInput';
+import type { Ctx2D, RenderContext } from '../../src/plan2d/types';
+import { Viewport } from '../../src/plan2d/viewport';
+import { type AppStoreApi, createAppStore, type RasterHandle } from '../../src/store/store';
 import { wall } from '../support/stubOps';
 
 const PLAN: PlanFileDto = {
@@ -179,6 +189,58 @@ describe('calibrate tool (R-11)', () => {
     expect(applyCalibration(store, { p1: { x: 5, y: 5 }, p2: { x: 5, y: 5 }, lengthCm: 100 })).toBe(false);
     expect(store.getState().doc.calibration).toBeNull();
     expect(store.getState().toasts.at(-1)?.kind).toBe('error');
+  });
+});
+
+describe('magnifier (R-11)', () => {
+  const bitmap = { width: 2000, height: 1500 } as unknown as ImageBitmap;
+  const raster: RasterHandle = {
+    widthPx: 2000,
+    heightPx: 1500,
+    full: { kind: 'single', bitmap },
+    overview: { bitmap, scale: 0.25 },
+    texture: { bitmap, scale: 0.25 },
+  };
+
+  /** What `drawCalibrateOverlay` asks the context to draw, for the overlay the tool has put in the store. */
+  function paint(): { images: unknown[][] } {
+    const images: unknown[][] = [];
+    const state = { fillStyle: '', strokeStyle: '', lineWidth: 1, font: '' };
+    const ctx = new Proxy(state as unknown as Ctx2D, {
+      get(target, prop: string) {
+        if (prop in target) return (target as unknown as Record<string, unknown>)[prop];
+        if (prop === 'measureText') return (t: string) => ({ width: t.length * 6 });
+        return (...args: unknown[]) => {
+          if (prop === 'drawImage') images.push(args);
+        };
+      },
+      set(target, prop: string, value) {
+        (target as unknown as Record<string, unknown>)[prop] = value;
+        return true;
+      },
+    });
+    const overlay = store.getState().toolOverlay;
+    if (overlay?.kind !== 'calibrate') throw new Error('no calibrate overlay');
+    const input = { ...selectPlanInput(store.getState()), raster };
+    const rc = { ctx, vp: new Viewport({ cx: 500, cy: 500, zoom: 1 }, 800, 600, 1), input, pxPerCssPx: 1 };
+    drawCalibrateOverlay(rc as unknown as RenderContext, overlay);
+    return { images };
+  }
+
+  it('follows the pointer before the first click, drawing 4x the plan pixels around it', () => {
+    calibrateTool.onHover?.(ptr(500, 500), ctxOf(store));
+    expect(store.getState().toolOverlay).toEqual({ kind: 'calibrate', p1: null, cursor: { x: 500, y: 500 } });
+    setCursorWorld({ x: 500, y: 500 });
+    const [image] = paint().images;
+    // a 124 px window magnified 4x shows a 31 x 31 raster px square centred on the pointer (viewport zoom 1)
+    expect(image?.slice(1, 5)).toEqual([484.5, 484.5, 31, 31]);
+    setCursorWorld(null);
+  });
+
+  it('is hidden while the pointer is off the plan', () => {
+    calibrateTool.onHover?.(ptr(500, 500), ctxOf(store));
+    setCursorWorld(null);
+    expect(paint().images).toEqual([]);
   });
 });
 

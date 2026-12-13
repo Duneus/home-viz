@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react';
 import type { PerspectiveCamera } from 'three';
 import { CameraRig } from './CameraRig';
 import { Floor } from './Floor';
+import { FloorInteraction } from './interaction/FloorInteraction';
 import { Lights } from './Lights';
 import { MissingModelBoxes } from './MissingModelBoxes';
 import { ModelItems } from './ModelItems';
@@ -53,6 +54,7 @@ export function SceneRoot({ onContextLost }: { onContextLost: () => void }) {
       <ModelItems />
       <MissingModelBoxes />
       <Selection3D />
+      <FloorInteraction />
       <CameraRig />
     </>
   );

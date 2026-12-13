@@ -15,7 +15,9 @@ async function openNewProjectDialog(page: Page): Promise<Locator> {
     .or(page.getByRole('button', { name: 'Start with an empty project' }))
     .click();
   const dialog = page.getByRole('dialog', { name: 'New project' });
-  await expect(dialog).toBeVisible();
+  // The native <dialog> is modal and its name field focused before anything is typed or pressed.
+  await expect(dialog).toHaveJSProperty('open', true);
+  await expect(dialog.getByLabel('Project name')).toBeFocused();
   return dialog;
 }
 
@@ -85,26 +87,29 @@ test('create, rename and delete a project; the list survives a reload', async ({
 
 test('the new-project dialog validates the name and closes with Esc', async ({ page, request }) => {
   await page.goto('/');
-  const before = (await (await request.get('/api/projects')).json()).projects.length;
 
   let dialog = await openNewProjectDialog(page);
   await dialog.getByRole('button', { name: 'Create project' }).click();
   await expect(dialog.getByRole('alert')).toHaveText('Give the project a name.');
   await expect(dialog).toBeVisible();
 
-  await dialog.getByLabel('Project name').fill('x'.repeat(81));
+  const tooLong = 'x'.repeat(81);
+  await dialog.getByLabel('Project name').fill(tooLong);
   await expect(dialog.getByRole('alert')).toContainText('80 characters or fewer');
   await expect(dialog.getByRole('button', { name: 'Create project' })).toBeDisabled();
 
-  await page.keyboard.press('Escape');
+  await dialog.getByLabel('Project name').press('Escape');
   await expect(dialog).toBeHidden();
 
   // Reopening starts fresh.
   dialog = await openNewProjectDialog(page);
   await expect(dialog.getByLabel('Project name')).toHaveValue('');
-  await page.keyboard.press('Escape');
+  await dialog.getByLabel('Project name').press('Escape');
+  await expect(dialog).toBeHidden();
 
-  expect((await (await request.get('/api/projects')).json()).projects.length).toBe(before);
+  // Nothing was created (the list is shared with other specs, so look for the rejected name, not at the count).
+  const { projects } = await (await request.get('/api/projects')).json();
+  expect(projects.map((p: { name: string }) => p.name)).not.toContain(tooLong);
 });
 
 test('an unreachable server shows the full-page message and Retry recovers', async ({ page }) => {

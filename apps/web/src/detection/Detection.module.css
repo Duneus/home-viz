@@ -7,7 +7,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  width: min(372px, calc(100% - 2 * var(--space-3)));
+  width: min(444px, calc(100% - 2 * var(--space-3)));
   max-height: calc(100% - 2 * var(--space-3));
   overflow-y: auto;
   pointer-events: none;
@@ -294,8 +294,4 @@
   flex: 1;
   min-width: 110px;
   font-weight: 600;
-}
-
-.barFull {
-  flex-basis: 100%;
 }

@@ -39,7 +39,7 @@ export function saveDoc(id: Id, baseRev: number, doc: ProjectDoc, signal?: Abort
   return api.put<SaveDocResponse>(routes.projectDoc(id), body, { signal, timeoutMs: UPLOAD_TIMEOUT_MS });
 }
 export const saveViewState = (id: Id, viewState: ViewState) =>
-  api.put<void>(routes.projectViewState(id), { viewState });
+  api.put<void>(routes.projectViewState(id), { viewState }, { keepalive: true });
 export const createDetectionRun = (id: Id, run: DetectionRunInput) =>
   api.post<CreateDetectionRunResponse>(routes.projectDetectionRuns(id), run);
 
@@ -68,4 +68,5 @@ export async function getModels(ids: readonly Id[], signal?: AbortSignal): Promi
 
 /* ---- Settings ---- */
 export const getSettings = () => api.get<AppSettings>(routes.settings);
-export const saveSettings = (settings: AppSettings) => api.put<AppSettings>(routes.settings, settings);
+export const saveSettings = (settings: AppSettings) =>
+  api.put<AppSettings>(routes.settings, settings, { keepalive: true });

@@ -1,15 +1,22 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
+import { useStore } from 'zustand';
 import { deleteLibraryItem, libraryItemUsage, patchLibraryItem } from '../../api/endpoints';
+import { glbImportStore } from '../../import/glb/openGlbImport';
 import { ConfirmDialog, Dialog } from '../../ui/Dialog';
 import { showToast } from '../../ui/Toast';
 import { LibraryEditForm } from './LibraryEditForm';
 import { libraryStore, refreshLibrary, useLibrary } from './libraryStore';
 
+// Loaded on first use: three's loaders and the preview canvas are not needed until someone imports a model.
+const GlbImportHost = lazy(() =>
+  import('../../import/glb/GlbImportDialog').then((m) => ({ default: m.GlbImportHost })),
+);
+
 const errorText = (e: unknown): string => (e instanceof Error ? e.message : 'Something went wrong.');
 
 /**
  * Mounted once by the workspace: it loads the library when a project opens and hosts the library's dialogs (edit and
- * delete, R-34). The list itself is the "Library" tab of the Items drawer (`LibraryTab`).
+ * delete, R-34) and the GLB import dialog (R-35). The list itself is the "Library" tab of the Items drawer (`LibraryTab`).
  */
 export function LibraryPanel() {
   useEffect(() => {
@@ -19,7 +26,23 @@ export function LibraryPanel() {
     <>
       <EditDialog />
       <DeleteDialog />
+      <GlbImport />
     </>
+  );
+}
+
+/** Mounts the import dialog on first open and keeps it mounted, so closing it plays its exit like any dialog. */
+function GlbImport() {
+  const open = useStore(glbImportStore, (s) => s.open);
+  const [everOpened, setEverOpened] = useState(open);
+  useEffect(() => {
+    if (open) setEverOpened(true);
+  }, [open]);
+  if (!everOpened) return null;
+  return (
+    <Suspense fallback={null}>
+      <GlbImportHost />
+    </Suspense>
   );
 }
 

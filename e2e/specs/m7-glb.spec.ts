@@ -257,4 +257,23 @@ test('a missing model file keeps its placement as a hatched box with a badge', a
   expect(wardrobe).toHaveLength(1);
   expect([wardrobe[0]?.widthCm, wardrobe[0]?.depthCm, wardrobe[0]?.heightCm]).toEqual([80, 54, 180]);
   await page.screenshot({ path: test.info().outputPath('missing-model-3d.png') });
+
+  // 2D: the glyph is the hatched placeholder too (red stripes), not a plain model rectangle
+  const plan = await page.getByTestId('plan-canvas').screenshot();
+  const stripes = await page.evaluate(async (base64) => {
+    const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+    const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return 0;
+    ctx.drawImage(bitmap, 0, 0);
+    const { data } = ctx.getImageData(0, 0, bitmap.width, bitmap.height);
+    let count = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      const [r, g, b] = [data[i] ?? 0, data[i + 1] ?? 0, data[i + 2] ?? 0];
+      if (r > 150 && r - g > 40 && r - b > 40) count++;
+    }
+    return count;
+  }, plan.toString('base64'));
+  expect(stripes, 'red hatch pixels of the missing model in the 2D plan').toBeGreaterThan(30);
 });

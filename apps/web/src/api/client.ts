@@ -49,6 +49,8 @@ export interface RequestOptions {
   body?: unknown;
   timeoutMs?: number;
   signal?: AbortSignal;
+  /** Let the request outlive the page (a flush on page hide). Browsers cap such bodies at 64 KB: small PUTs only. */
+  keepalive?: boolean;
 }
 
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
@@ -75,7 +77,7 @@ async function toHttpError(res: Response): Promise<ApiError> {
 
 /** `fetch` with a timeout, JSON in/out and typed errors. 204 resolves to `undefined`. */
 export async function request<T>(method: Method, path: string, opts: RequestOptions = {}): Promise<T> {
-  const { body, timeoutMs = DEFAULT_TIMEOUT_MS, signal } = opts;
+  const { body, timeoutMs = DEFAULT_TIMEOUT_MS, signal, keepalive } = opts;
   const controller = new AbortController();
   let timedOut = false;
   const timer = setTimeout(() => {
@@ -87,6 +89,7 @@ export async function request<T>(method: Method, path: string, opts: RequestOpti
   signal?.addEventListener('abort', onCallerAbort, { once: true });
 
   const init: RequestInit = { method, signal: controller.signal, headers: { Accept: 'application/json' } };
+  if (keepalive) init.keepalive = true;
   if (body instanceof FormData) {
     init.body = body;
   } else if (body !== undefined) {
