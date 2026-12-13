@@ -145,6 +145,7 @@ export class PlanController {
 
   /** The viewport for the camera in the store, or a fitted one while the camera is still null. */
   viewport(): Viewport {
+    this.syncSize();
     const s = this.store.getState();
     const cmPerPx = selectPlanInput(s, this.layoutId).cmPerPx ?? 1;
     const cam = s.view.camera2D;
@@ -173,12 +174,25 @@ export class PlanController {
   }
 
   clientOf(world: Vec2): { x: number; y: number } {
-    const rect = this.els.scene.getBoundingClientRect();
     const p = this.viewport().worldToScreen(world);
+    const rect = this.els.scene.getBoundingClientRect();
     return { x: rect.left + p.x, y: rect.top + p.y };
   }
 
   /* ---- size and painting ---- */
+
+  /**
+   * ResizeObserver callbacks arrive after layout, and under load a pointer event or a coordinate lookup can run
+   * in between: the element has moved or grown but `width`/`height` still hold the old size, so the same screen
+   * point maps to a different world point than the one the user sees (the camera is centred on the view). Every
+   * conversion therefore re-reads the element's size first; `resize()` only does work when it changed.
+   */
+  private syncSize(): void {
+    const rect = this.els.root.getBoundingClientRect();
+    if (Math.max(1, Math.round(rect.width)) !== this.width || Math.max(1, Math.round(rect.height)) !== this.height) {
+      this.resize();
+    }
+  }
 
   private resize(): void {
     const rect = this.els.root.getBoundingClientRect();
