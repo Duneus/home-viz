@@ -1,4 +1,5 @@
 import type { Vec2 } from '@hvm/domain';
+import { cursorStore } from '../../plan2d/cursorStore';
 import { PLAN_COLORS } from '../../plan2d/draw';
 import type { RenderContext } from '../../plan2d/types';
 import { selectCmPerPx } from '../../store/selectors';
@@ -90,6 +91,8 @@ function press(i: PointerInput, { store }: ToolContext): void {
 function follow(i: PointerInput, { store }: ToolContext): void {
   adopt(store);
   if (phase === 'first' && first) store.getState().setOverlay({ kind: 'calibrate', p1: first, cursor: endPoint(i) });
+  // Before the first click the overlay only carries the cursor, for the magnifier.
+  else if (phase === 'idle') store.getState().setOverlay({ kind: 'calibrate', p1: null, cursor: i.world });
 }
 
 /**
@@ -166,9 +169,63 @@ function marker(rc: RenderContext, p: Vec2): void {
   ctx.stroke();
 }
 
+const LOUPE = { radius: 62, magnify: 4, offset: 86 } as const;
+
+/**
+ * The magnifier (R-11): a round window next to the cursor showing the plan pixels around it, magnified, with a
+ * crosshair on the point that a click would set. Hidden while the pointer is off the plan.
+ */
+function drawLoupe(rc: RenderContext, at: Vec2): void {
+  const { ctx, vp, input } = rc;
+  const raster = input.raster;
+  if (raster?.full.kind !== 'single' || cursorStore.getState().world === null) return;
+  const scale = vp.cam.zoom * LOUPE.magnify; // screen px per raster px inside the loupe
+  const half = LOUPE.radius / scale; // raster px
+  const u = at.x / (input.cmPerPx ?? 1);
+  const v = at.y / (input.cmPerPx ?? 1);
+  const c = vp.worldToScreen(at);
+  const x = c.x + LOUPE.offset + LOUPE.radius > vp.widthCss ? c.x - LOUPE.offset : c.x + LOUPE.offset;
+  const y = c.y - LOUPE.offset - LOUPE.radius < 0 ? c.y + LOUPE.offset : c.y - LOUPE.offset;
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(x, y, LOUPE.radius, 0, Math.PI * 2);
+  ctx.clip();
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(x - LOUPE.radius, y - LOUPE.radius, LOUPE.radius * 2, LOUPE.radius * 2);
+  ctx.imageSmoothingEnabled = scale < 4; // single pixels stay crisp once they are big
+  ctx.drawImage(
+    raster.full.bitmap,
+    u - half,
+    v - half,
+    half * 2,
+    half * 2,
+    x - LOUPE.radius,
+    y - LOUPE.radius,
+    LOUPE.radius * 2,
+    LOUPE.radius * 2,
+  );
+  ctx.restore();
+  ctx.beginPath();
+  ctx.arc(x, y, LOUPE.radius, 0, Math.PI * 2);
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = 'rgb(255 255 255 / 95%)';
+  ctx.stroke();
+  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = PLAN_COLORS.accent;
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(x - 10, y);
+  ctx.lineTo(x + 10, y);
+  ctx.moveTo(x, y - 10);
+  ctx.lineTo(x, y + 10);
+  ctx.lineWidth = 1;
+  ctx.stroke();
+}
+
 /** Draws `overlay.kind === 'calibrate'` (called by layers/overlays.ts): the rubber band with its live length in px. */
 export function drawCalibrateOverlay(rc: RenderContext, overlay: ToolOverlayOf<'calibrate'>): void {
   const { ctx, vp, input } = rc;
+  if (overlay.cursor) drawLoupe(rc, overlay.cursor);
   if (!overlay.p1) return;
   const end = overlay.cursor;
   const a = vp.worldToScreen(overlay.p1);
