@@ -23,7 +23,6 @@ import { BookmarkPlus, Copy, Link2, Link2Off, Lock, LockOpen, RotateCcw, RotateC
 import { LengthField } from '../../ui/LengthField';
 import { NumberField } from '../../ui/NumberField';
 import { Tooltip } from '../../ui/Tooltip';
-import { BoundsBadge } from '../../view3d/models/BoundsBadge';
 import { showItemsTab } from '../items/itemsPanelStore';
 import { saveToLibrary } from '../library/libraryStore';
 import styles from './PlacementInspector.module.css';
@@ -216,8 +215,6 @@ function SingleInspector({ p }: { p: Placement }) {
       </label>
 
       <NotesField value={p.notes} onCommit={(notes) => patch('Edit notes', 'notes', { notes })} />
-
-      {p.kind === 'model' && <BoundsBadge placementId={p.id} />}
 
       <ActionRow items={[p]} />
       <Button

@@ -8,6 +8,7 @@ import {
   selectWarnings,
 } from '../store/selectors';
 import type { AppState } from '../store/store';
+import { modelCache } from '../view3d/models/cache';
 import type { PlanRenderInput } from './types';
 
 /** The visible snap grid (R-44): 5 cm. */
@@ -43,6 +44,21 @@ function modelNamesOf(assets: AppState['modelAssets']): ReadonlyMap<Id, string> 
   return names;
 }
 
+let missingFor: unknown = null;
+let missing: ReadonlySet<Id> = new Set();
+/** Assets the model cache has marked missing; recomputed only when the cache's state record changes. */
+function missingModelsOf(states: ReturnType<typeof modelCache.getState>['states']): ReadonlySet<Id> {
+  if (states !== missingFor) {
+    missingFor = states;
+    missing = new Set(
+      Object.entries(states)
+        .filter(([, st]) => st.status === 'missing')
+        .map(([id]) => id),
+    );
+  }
+  return missing;
+}
+
 let placeholderFor: AppState['plan'] = null;
 let placeholder: { widthPx: number; heightPx: number } | null = null;
 function placeholderOf(s: AppState): { widthPx: number; heightPx: number } | null {
@@ -63,7 +79,16 @@ let last: { s: AppState; layoutId: Id | null | undefined; settings: unknown; inp
  */
 export function selectPlanInput(s: AppState, layoutId?: Id | null): PlanRenderInput {
   const settings = globalStore.getState().settings;
-  if (last && last.s === s && last.layoutId === layoutId && last.settings === settings) return last.input;
+  const missingModels = missingModelsOf(modelCache.getState().states);
+  if (
+    last &&
+    last.s === s &&
+    last.layoutId === layoutId &&
+    last.settings === settings &&
+    last.input.missingModels === missingModels
+  ) {
+    return last.input;
+  }
   const doc = selectRenderDoc(s);
   const shownLayout = layoutId === undefined ? s.view.activeLayoutId : layoutId;
   const setup = s.view.step === 'setup';
@@ -84,6 +109,7 @@ export function selectPlanInput(s: AppState, layoutId?: Id | null): PlanRenderIn
     planHidden: s.view.planHidden,
     cmPerPx: selectCmPerPx(s),
     modelNames: modelNamesOf(s.modelAssets),
+    missingModels,
     decor: null,
     diff: null,
     rasterPlaceholder: placeholderOf(s),

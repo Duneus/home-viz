@@ -3,7 +3,7 @@ import { Grid, OrbitControls } from '@react-three/drei';
 import { Canvas, useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
 import { CanvasTexture, type Group, SRGBColorSpace } from 'three';
-import { buildNormalized, renormalize } from '../../view3d/models/normalize';
+import { buildNormalized, type Normalized, renormalize } from '../../view3d/models/normalize';
 
 export type CaptureThumb = () => Promise<Blob | null>;
 
@@ -40,13 +40,27 @@ interface SceneProps {
   onCapture: (capture: CaptureThumb) => void;
 }
 
+const normalizedByRoot = new WeakMap<Group, Normalized>();
+
+/**
+ * One wrapper per loaded model. `buildNormalized` moves `root` into a new group, so building twice for one root (React
+ * StrictMode calls `useMemo` twice in development) would leave the rendered wrapper empty; this builds it once.
+ */
+function normalizedOf(root: Group, orientation: Quat, dims: DimsCm): Normalized {
+  let normalized = normalizedByRoot.get(root);
+  if (!normalized) {
+    normalized = buildNormalized(root, orientation, dims);
+    normalizedByRoot.set(root, normalized);
+  }
+  return normalized;
+}
+
 /** The model through the same `buildNormalized` code as a placement, at the entered size, on a metre grid. */
 function PreviewScene({ root, orientation, dims, frameKey, onCapture }: SceneProps) {
   const { gl, scene, camera, invalidate } = useThree();
   const helpers = useRef<Group>(null);
-  // One wrapper per loaded model (renormalize re-applies the transforms): React may render twice, so never re-parent here.
   // biome-ignore lint/correctness/useExhaustiveDependencies: orientation and dims are applied by `renormalize` below
-  const normalized = useMemo(() => buildNormalized(root, orientation, dims), [root]);
+  const normalized = useMemo(() => normalizedOf(root, orientation, dims), [root]);
 
   useEffect(() => {
     renormalize(normalized, root, orientation, dims);

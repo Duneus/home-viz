@@ -1,5 +1,11 @@
 import type { Id, Placement, Warning } from '@hvm/domain';
-import { selectActivePlacements, selectGeometry, selectRenderDoc, selectWarnings } from '../store/selectors';
+import {
+  selectActivePlacements,
+  selectCmPerPx,
+  selectGeometry,
+  selectRenderDoc,
+  selectWarnings,
+} from '../store/selectors';
 import type { AppState } from '../store/store';
 import { type Bounds3, sceneBounds } from './cameraPresets';
 
@@ -19,6 +25,18 @@ const boundsOf = memoLast(sceneBounds);
 /** Walls and the active layout's items in metres; re-computed only when one of them changes. */
 export const selectSceneBounds = (s: AppState): Bounds3 =>
   boundsOf(selectGeometry(s), selectRenderDoc(s).walls, selectActivePlacements(s));
+
+/**
+ * What the camera presets frame: the scene, or while it is still empty the plan picture on the floor (otherwise a
+ * freshly calibrated project would look at an arbitrary 6 x 4 m box at the origin).
+ */
+export const selectFramingBounds = (s: AppState): Bounds3 => {
+  const bounds = selectSceneBounds(s);
+  const scale = selectCmPerPx(s);
+  if (!s.plan || scale === null) return bounds;
+  if (Object.keys(selectGeometry(s).solids).length > 0 || selectActivePlacements(s).length > 0) return bounds;
+  return { min: [0, 0, 0], max: [(s.plan.widthPx * scale) / 100, 0.5, (s.plan.heightPx * scale) / 100] };
+};
 
 const NO_WARNED: ReadonlySet<Id> = new Set();
 

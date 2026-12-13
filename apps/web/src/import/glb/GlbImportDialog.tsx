@@ -18,13 +18,13 @@ import { placeSpec } from '../../editor/actions/placeItem';
 import { showItemsTab } from '../../panels/items/itemsPanelStore';
 import { libraryStore } from '../../panels/library/libraryStore';
 import { dropRefusal } from '../../plan2d/dropItem';
+import { useAppStoreApi } from '../../store/store';
 import { Button } from '../../ui/Button';
 import { ColorField } from '../../ui/ColorField';
 import { Dialog } from '../../ui/Dialog';
 import { LengthField } from '../../ui/LengthField';
 import { showToast } from '../../ui/Toast';
 import { GlbLoadError, orientedBox } from '../../view3d/models/normalize';
-import { activeStore } from './activeStore';
 import { type AnalyzedModel, analyzeModelFile, defaultModelName } from './analyze';
 import styles from './GlbImportDialog.module.css';
 import { type CaptureThumb, GlbPreview } from './GlbPreview';
@@ -39,7 +39,7 @@ type Phase =
   | { kind: 'reading'; fileName: string }
   | { kind: 'ready'; file: File; model: AnalyzedModel };
 
-/** The dialog the library's "Upload GLB" button opens (R-35, R-36). Mounted once, in its own root, by `openGlbImport`. */
+/** The dialog the library's "Upload GLB" button opens (R-35, R-36). Mounted once by the library panel, inside the workspace tree. */
 export function GlbImportHost() {
   const open = useStore(glbImportStore, (s) => s.open);
   const close = () => glbImportStore.setState({ open: false });
@@ -170,8 +170,8 @@ function ImportForm({
   const [lock, setLock] = useState(true);
   const [name, setName] = useState(() => defaultModelName(file.name, ITEM_NAME_LENGTH_RANGE[1]));
   const [color, setColor] = useState(DEFAULT_COLOR);
-  const store = activeStore();
-  const refusal = store ? dropRefusal(store) : 'Open a project to place the model.';
+  const store = useAppStoreApi();
+  const refusal = dropRefusal(store);
   const [place, setPlace] = useState(refusal === null);
   const [error, setError] = useState<string | null>(null);
   const capture = useRef<CaptureThumb | null>(null);
@@ -223,12 +223,11 @@ function ImportForm({
         items: [...s.items.filter((i) => i.id !== libraryItem.id), libraryItem],
         status: 'ready',
       }));
-      const live = activeStore();
-      live?.getState().addModelAssets([asset]);
+      store.getState().addModelAssets([asset]);
       showItemsTab('library');
       let placed = false;
-      if (place && live && dropRefusal(live) === null) {
-        placed = placeSpec(live, specOf(libraryItem), { libraryItemId: libraryItem.id }) !== null;
+      if (place && dropRefusal(store) === null) {
+        placed = placeSpec(store, specOf(libraryItem), { libraryItemId: libraryItem.id }) !== null;
       }
       showToast({
         message: placed

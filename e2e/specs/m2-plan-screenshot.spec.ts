@@ -55,6 +55,8 @@ test('suggested openings are dashed, a confirmed passage is a bare gap, the sele
   await page.getByTestId('confirm-passage').click();
   await clickWorld(page, { x: 400, y: 60 }); // the east wall
   await expect(page.getByTestId('wall-inspector')).toBeVisible();
+  // a project opened with suggestions waiting offers "Confirm all suggestions" (it is part of the picture)
+  await expect(page.getByTestId('suggestions-bar')).toContainText('2 suggested openings');
   await expect(page.getByTestId('plan-canvas')).toHaveScreenshot('suggested-openings-plan.png', {
     maxDiffPixelRatio: 0.01,
   });

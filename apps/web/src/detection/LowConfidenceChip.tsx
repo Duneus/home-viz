@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { confirmAllSuggestions, dismissAllSuggestions } from '../editor/actions/detection';
 import { useAppStore, useAppStoreApi } from '../store/store';
@@ -11,8 +12,10 @@ import { usePlanDock } from './usePlanDock';
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /**
- * What is left to review after Accept: "Confirm all suggestions" for the suggested openings (R-21, final review) and
- * the "Review N low-confidence walls" stepper (R-17). Both stay out of the way while a proposal or the dialog is up.
+ * What is left to review in Plan setup: "Confirm all suggestions" for the suggested openings (R-21, final review) and
+ * the "Review N low-confidence walls" stepper (R-17). They show whenever the project has such leftovers, also when it
+ * is opened later, and stay out of the way while a proposal or the dialog is up. The stepper's close button hides it
+ * until the next Accept.
  */
 export function LowConfidenceChip() {
   const store = useAppStoreApi();
@@ -24,11 +27,14 @@ export function LowConfidenceChip() {
   const suggestions = useAppStore((s) => Object.values(s.doc.openings).filter((o) => o.status === 'suggested').length);
   const reviewIndex = useAppStore((s) => s.detectionUi.reviewIndex);
   const lowCount = useAppStore((s) => lowConfidenceWalls(s.doc).length);
+  const [hidden, setHidden] = useState(false);
+  useEffect(() => {
+    if (reviewIndex === -1) setHidden(false); // a fresh Accept starts a new review
+  }, [reviewIndex]);
   if (!dock || busy || !setup) return null;
 
-  // Only in the review that follows an Accept: a project opened later shows its dashed suggestions as plain plan.
-  const showSuggestions = suggestions > 0 && reviewIndex !== null;
-  const showReview = reviewIndex !== null && lowCount > 0;
+  const showSuggestions = suggestions > 0;
+  const showReview = !hidden && lowCount > 0;
   if (!showSuggestions && !showReview) return null;
   const position = reviewIndex !== null && reviewIndex >= 0 ? Math.min(reviewIndex, lowCount - 1) + 1 : null;
 
@@ -37,7 +43,10 @@ export function LowConfidenceChip() {
       {showSuggestions && (
         <div className={styles.card} style={{ order: 3 }} data-testid="suggestions-bar">
           <div className={styles.bar2}>
-            <span className={`${styles.barLabel} ${styles.barFull}`}>
+            <span
+              className={styles.barLabel}
+              title="Dashed amber gaps are doors, windows or open passages the detector guessed. Click one to choose its type."
+            >
               {plural(suggestions, 'suggested opening', 'suggested openings')}
             </span>
             <Button
@@ -57,9 +66,6 @@ export function LowConfidenceChip() {
               Dismiss all
             </Button>
           </div>
-          <p className={styles.muted} style={{ marginTop: 4 }}>
-            Dashed amber gaps are doors, windows or open passages the detector guessed. Click one to choose its type.
-          </p>
         </div>
       )}
       {showReview && (
@@ -91,7 +97,10 @@ export function LowConfidenceChip() {
               variant="ghost"
               aria-label="Stop reviewing"
               data-testid="lowconf-close"
-              onClick={() => store.getState().setDetectionUi({ reviewIndex: null })}
+              onClick={() => {
+                setHidden(true);
+                store.getState().setDetectionUi({ reviewIndex: null });
+              }}
             >
               <X size={16} aria-hidden="true" />
             </Button>

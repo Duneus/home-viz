@@ -5,6 +5,7 @@ import { TOOLS } from '../editor/tools/registry';
 import type { PointerInput, Tool, ToolContext } from '../editor/tools/types';
 import { globalStore } from '../store/globalStore';
 import type { AppState, AppStoreApi } from '../store/store';
+import { modelCache } from '../view3d/models/cache';
 import { setCursorWorld } from './cursorStore';
 import { HIT_TOLERANCE_PX, hitTest, layoutPlacements } from './hit';
 import { selectPlanInput } from './planInput';
@@ -109,6 +110,9 @@ export class PlanController {
       ),
       globalStore.subscribe((s, prev) => {
         if (s.settings.grid !== prev.settings.grid) this.schedule();
+      }),
+      modelCache.subscribe((s, prev) => {
+        if (s.states !== prev.states) this.schedule();
       }),
     );
     if (this.isMain) this.offs.push(setToolContextProvider(() => this.toolContext));

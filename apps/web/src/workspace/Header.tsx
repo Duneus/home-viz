@@ -81,7 +81,7 @@ export function Header({ projectId, projectName, onRenamed }: HeaderProps) {
       <UndoRedo />
       <LayoutSwitcher />
       <ViewModeSwitch />
-      <ExportMenu />
+      <ExportMenu projectName={projectName} />
       <SaveIndicator />
       <ProjectNameDialog
         open={renaming}

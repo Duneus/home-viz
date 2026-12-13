@@ -26,6 +26,14 @@ describe('api client', () => {
     expect((init.headers as Record<string, string>)['Content-Type']).toBe('application/json');
   });
 
+  it('sends keepalive only when asked, so a page-hide flush can outlive the page', async () => {
+    const f = mockFetch(async () => json({}));
+    await api.put('/api/settings', { a: 1 }, { keepalive: true });
+    await api.put('/api/settings', { a: 2 });
+    expect((f.mock.calls[0] as [string, RequestInit])[1].keepalive).toBe(true);
+    expect((f.mock.calls[1] as [string, RequestInit])[1].keepalive).toBeUndefined();
+  });
+
   it('passes FormData through without a JSON content type', async () => {
     const f = mockFetch(async () => json({}, 201));
     const form = new FormData();

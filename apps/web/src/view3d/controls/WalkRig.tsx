@@ -3,7 +3,6 @@ import { useEffect, useRef } from 'react';
 import type { PerspectiveCamera } from 'three';
 import { useStore } from 'zustand';
 import { setWalkActive, walkStore } from '../../editor/actions/walk';
-import { FloorInteraction } from '../interaction/FloorInteraction';
 import { useSceneStore } from '../sceneStore';
 import { type OrbitLike, startWalkSession, type WalkSession } from './walkSession';
 
@@ -42,15 +41,7 @@ function WalkController() {
   return null;
 }
 
-/**
- * The 3D editing hosts that live next to the orbit controls (`CameraRig` mounts this): picking and dragging items on
- * the floor (R-56) and first-person walking (R-57).
- */
+/** First-person walking (R-57); `CameraRig` mounts it next to the orbit controls. */
 export function WalkRig() {
-  return (
-    <>
-      <FloorInteraction />
-      <WalkController />
-    </>
-  );
+  return <WalkController />;
 }
