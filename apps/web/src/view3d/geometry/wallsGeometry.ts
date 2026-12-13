@@ -4,7 +4,7 @@ import { BufferAttribute, BufferGeometry, ShapeUtils, Vector2 } from 'three';
 /** Cutaway (R-58): every wall is drawn at most this high. */
 export const CUTAWAY_HEIGHT_CM = 100;
 
-type Rgb = readonly [number, number, number];
+export type Rgb = readonly [number, number, number];
 
 export interface WallsGeometryOptions {
   /** Clamp every wall (and its sill/lintel) to this height; null = full height. */
@@ -19,8 +19,8 @@ const MIN_PRISM_CM = 0.05;
 /** Edges shorter than this (cm) have no meaningful normal. */
 const MIN_EDGE_CM = 1e-4;
 
-const DEFAULT_SIDE: Rgb = [0.93, 0.92, 0.9];
-const DEFAULT_TOP: Rgb = [0.94, 0.93, 0.91];
+export const DEFAULT_SIDE: Rgb = [0.93, 0.92, 0.9];
+export const DEFAULT_TOP: Rgb = [0.94, 0.93, 0.91];
 
 /** A point of the plan (cm) at height h (cm). */
 interface Vertex {

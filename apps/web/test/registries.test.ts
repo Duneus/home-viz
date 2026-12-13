@@ -68,7 +68,7 @@ describe('seam registries are complete', () => {
 
   it('lists inspector sections, export entries and status slots', () => {
     expect(INSPECTOR_SECTIONS.map((s) => s.id)).toEqual(['wall', 'opening', 'placement', 'project']);
-    expect(EXPORT_ITEMS.map((e) => e.id)).toEqual(['png3d', 'png2d', 'csv']);
+    expect(EXPORT_ITEMS.map((e) => e.id)).toEqual(['png3d', 'png2d', 'obj', 'csv']);
     expect(STATUS_SLOTS.map((s) => s.id)).toEqual(['cursor', 'scale', 'zoom', 'snap', 'warnings']);
   });
 });

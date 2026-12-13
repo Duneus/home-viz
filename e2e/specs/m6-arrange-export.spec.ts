@@ -1,8 +1,11 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { computeWallGeometry } from '@hvm/domain';
+import { fixtureDoc } from '@hvm/domain/testing';
 import type { Page } from '@playwright/test';
 import { placementsOf, planPoint, seedFurnishProject, selectedIds } from '../support/furnish';
 import { expect, test } from '../support/test';
+import { unzip } from '../support/unzip';
 import { appReady, pngSize, settled, view3d } from '../support/view3d';
 
 // WP-40 (M6): arrange with snapping and warnings, measure, export the plan and the item list. The project is seeded
@@ -243,6 +246,68 @@ test('arrange: snap flush, collide, see the warning everywhere, measure, export 
     expect(byName['Chest of drawers']?.[13]).toBe(`overlaps #${numberOf('Wardrobe')} Wardrobe`);
   });
 
+  await test.step('export the 3D model as a zip of OBJ and MTL and check it', async () => {
+    await page.getByTestId('export-menu').click();
+    const download = page.waitForEvent('download');
+    await page.getByRole('menuitem', { name: '3D model (.obj)' }).click();
+    const file = await download;
+    const zipName = file.suggestedFilename();
+    expect(zipName).toMatch(/^arrange-[a-z0-9]+-layout-1-obj-\d{8}\.zip$/);
+    const entries = unzip(await readFile(await file.path()));
+    const base = zipName.replace(/\.zip$/, '');
+    expect([...entries.keys()].sort()).toEqual([`${base}.mtl`, `${base}.obj`]);
+    const obj = (entries.get(`${base}.obj`) as Buffer).toString('utf8');
+    const mtl = (entries.get(`${base}.mtl`) as Buffer).toString('utf8');
+    await expect(page.getByTestId('toasts')).toContainText(/3D model saved: 2 items, \d+ KB/);
+
+    // header
+    expect(obj).toMatch(
+      /^# Home Viz Maker - 3D model export\n# Project: Arrange [a-z0-9]+\n# Layout: Layout 1\n# Units: metres, Y-up\n# Date: /,
+    );
+    // one object per placed item, plus the walls and the floor
+    const placed = await placementsOf(page);
+    const objects = [...obj.matchAll(/^o (\S+)$/gm)].map((m) => m[1] as string);
+    expect(objects).toHaveLength(2 + placed.length);
+    expect(objects.slice(0, 2)).toEqual(['Walls', 'Floor']);
+    expect(objects.slice(2).sort()).toEqual(['Chest_of_drawers_2', 'Wardrobe_1']);
+
+    // the vertices span the apartment: its walls' footprint (cm to m) and the tallest wall
+    const apartment = fixtureDoc.apartment();
+    const wallBox = computeWallGeometry(apartment.walls, apartment.openings).bounds;
+    expect(wallBox).not.toBeNull();
+    const tallest = Math.max(...Object.values(apartment.walls).map((w) => w.heightCm));
+    const vertexRows = (text: string) =>
+      [...text.matchAll(/^v (\S+) (\S+) (\S+)$/gm)].map((m) => [Number(m[1]), Number(m[2]), Number(m[3])] as const);
+    const all = vertexRows(obj);
+    const min = (rows: typeof all, axis: 0 | 1 | 2) => Math.min(...rows.map((v) => v[axis]));
+    const max = (rows: typeof all, axis: 0 | 1 | 2) => Math.max(...rows.map((v) => v[axis]));
+    expect(min(all, 0)).toBeCloseTo((wallBox?.min.x ?? 0) / 100, 3);
+    expect(max(all, 0)).toBeCloseTo((wallBox?.max.x ?? 0) / 100, 3);
+    expect(min(all, 2)).toBeCloseTo((wallBox?.min.y ?? 0) / 100, 3);
+    expect(max(all, 2)).toBeCloseTo((wallBox?.max.y ?? 0) / 100, 3);
+    expect(min(all, 1)).toBeCloseTo(0, 3);
+    expect(max(all, 1)).toBeCloseTo(tallest / 100, 3);
+
+    // the wardrobe is 100 x 60 x 200 cm, where the plan has it
+    const wardrobe = await only(page, 'Wardrobe');
+    const start = obj.indexOf('o Wardrobe_1\n');
+    const rest = obj.slice(start + 1);
+    const own = vertexRows(obj.slice(start, start + 1 + Math.max(0, rest.search(/^o /m))));
+    expect(max(own, 0) - min(own, 0)).toBeCloseTo(1, 2);
+    expect(max(own, 2) - min(own, 2)).toBeCloseTo(0.6, 2);
+    expect(max(own, 1) - min(own, 1)).toBeCloseTo(2, 2);
+    expect(min(own, 0)).toBeCloseTo((wardrobe.xCm - 50) / 100, 2);
+
+    // the material library resolves and every material is used
+    expect(obj).toContain(`\nmtllib ${base}.mtl\n`);
+    const defined = [...mtl.matchAll(/^newmtl (\S+)$/gm)].map((m) => m[1]);
+    const used = [...new Set([...obj.matchAll(/^usemtl (\S+)$/gm)].map((m) => m[1]))];
+    expect(used.length).toBeGreaterThanOrEqual(4);
+    for (const name of used) expect(defined, `material ${name}`).toContain(name);
+    expect(new Set(defined).size).toBe(defined.length);
+    expect(mtl).toMatch(/^Kd [\d.]+ [\d.]+ [\d.]+$/m);
+  });
+
   await test.step('pulling the chest away clears the warning everywhere', async () => {
     const chest = await only(page, 'Chest of drawers');
     const at = await planPoint(page, { x: chest.xCm, y: chest.yCm });
@@ -254,5 +319,18 @@ test('arrange: snap flush, collide, see the warning everywhere, measure, export 
     await expect(page.getByTestId('warning-row')).toHaveCount(0);
   });
 
+  expect(consoleErrors).toEqual([]);
+});
+
+test('the 3D model export needs the 3D view', async ({ page, request, consoleErrors }) => {
+  const id = await seedFurnishProject(request, `Obj ${Date.now().toString(36)}`);
+  await page.goto(`/p/${id}`);
+  await expect(page.getByTestId('items-panel')).toBeVisible();
+  await appReady(page);
+  await page.getByRole('button', { name: '2D', exact: true }).click(); // the 3D view goes away
+  await expect(page.getByTestId('view3d')).toHaveCount(0);
+  await page.getByTestId('export-menu').click();
+  await page.getByRole('menuitem', { name: '3D model (.obj)' }).click();
+  await expect(page.getByTestId('toasts')).toContainText('Open the 3D view (Split or 3D) to export the 3D model.');
   expect(consoleErrors).toEqual([]);
 });
